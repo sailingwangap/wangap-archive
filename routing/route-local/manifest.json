@@ -1,0 +1,9 @@
+{
+ "v": 1,
+ "sources": "9f05d73673b1fd3f",
+ "sha256": "323960d628eb5c7b8d5a5f925a4482b6c0e5d58fd2e82e0af3fc23f10e0150bf",
+ "bytes": 525594,
+ "builtAt": "2026-11-09T18:12:19.659Z",
+ "node": ">=20",
+ "charts": "/routing/charts/v1/"
+}
