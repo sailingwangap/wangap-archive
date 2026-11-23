@@ -184,7 +184,7 @@
 // away the journal it exists to protect.
 //
 // So: bump CACHE_NAME on a release again, as the repo always said.
-const CACHE_NAME = 'wangap-v371';
+const CACHE_NAME = 'wangap-v383';
 const IMAGE_CACHE = 'wangap-images-v1';
 const TILE_CACHE = 'wangap-tiles-v1';
 // V3.4 item 2 — Supabase REST responses: the offline journal. Unversioned on
@@ -366,6 +366,31 @@ function fetchInto(cache, urls, init) {
   );
 }
 
+// ⭐ V3.59 (VERCEL-CDN, 22 nov.) — UNE MISE À JOUR NE RETÉLÉCHARGE QUE CE QUI A CHANGÉ. Vercel (offre
+// gratuite) : 875 000 requêtes sur 1 000 000 en 30 jours, dont une bonne part venait d'ici — à chaque
+// version, chaque appareil retéléchargeait TOUT son pré-cache (360 fichiers pour l'application, 222 pour
+// un visiteur), en `cache: 'reload'`, même les fichiers inchangés. Or tout le pré-cache est sous
+// /assets/, et chaque nom y porte l'empreinte de son contenu (Vite) : un fichier qui garde son nom n'a
+// pas changé. Il est donc RECOPIÉ du cache d'une version d'avant (encore là pendant l'installation :
+// `activate` ne purge qu'après) ; seuls les fichiers NOUVEAUX vont au réseau, et sans `reload` (le
+// navigateur peut les avoir déjà — la page les a chargés). La coquille (/, le manifeste, le logo :
+// des noms SANS empreinte) reste relue en `reload`.
+const HASHED_ASSET = /^\/assets\/[^/]+-[A-Za-z0-9_-]{6,}\.[A-Za-z0-9]+$/;
+/** Les fichiers à empreinte déjà rangés (ce cache, ou une version d'avant) → recopiés ; → ceux qui manquent. */
+function reuseHashed(cache, urls) {
+  return caches.keys().then((names) => Promise.all(
+    [CACHE_NAME, ...names.filter((n) => n.startsWith('wangap-v') && n !== CACHE_NAME)].map((n) => caches.open(n)),
+  )).then(([self_, ...olds]) => Promise.all(urls.map((url) => {
+    if (!HASHED_ASSET.test(url)) return url;
+    return self_.match(url).then((have) => {
+      if (have) return null;
+      const tryOld = (k) => (k >= olds.length ? Promise.resolve(url)
+        : olds[k].match(url).then((hit) => (hit ? cache.put(url, hit).then(() => null) : tryOld(k + 1))));
+      return tryOld(0);
+    }).catch(() => url);
+  }))).then((left) => left.filter(Boolean)).catch(() => urls);
+}
+
 // Install — precache app shell + build assets. Uses Promise.allSettled +
 // per-URL fetch/put so a single missing asset (deploy race, 404) doesn't
 // abort the entire precache and leave the user without an offline shell.
@@ -374,7 +399,8 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     precacheScope().then((scope) =>
       caches.open(CACHE_NAME).then((cache) =>
-        fetchInto(cache, [...PRECACHE_SHELL, ...(scope === 'app' ? PRECACHE_ASSETS : PRECACHE_PUBLIC)], { cache: 'reload' })
+        reuseHashed(cache, scope === 'app' ? PRECACHE_ASSETS : PRECACHE_PUBLIC)
+          .then((missing) => Promise.all([fetchInto(cache, PRECACHE_SHELL, { cache: 'reload' }), fetchInto(cache, missing)]))
           .then(() => cache.put(SCOPE_KEY, new Response(scope, { headers: { 'Content-Type': 'text/plain' } })))
       )
     )

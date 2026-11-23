@@ -285,6 +285,20 @@
       <li><span>Ce qui la ferait le plus progresser : noter vos voiles et vos ris dans « ⛵ Mes voiles », surtout au portant.</span></li>
     </ol>
 
+    <div class="update" id="app-onglets">
+      <h3>Dans l’app : quatre onglets (depuis le 21 novembre)</h3>
+      <p>Chaque onglet s’ouvre sur quelques cartes ; « Détails › » ouvre le détail (une feuille sur le téléphone, un panneau à droite sur l’iPad).</p>
+      <ul class="todo">
+        <li><p><strong>1 · Performance</strong> — la polaire en usage par force du vent, par voilure, les angles cibles ; « Pour le plaisir », la polaire de quelques bateaux célèbres par-dessus (un Ultim, un IMOCA, Pen Duick II, un ILCA, un Hobie 16 — des ordres de grandeur, leurs sources dans « Détails ») ; et <strong>la voile conseillée</strong> : une table par force (lignes) et angle du vent (colonnes), une couleur par voile d’avant, les ris en chiffres, de jour ou de nuit, par mer belle, formée ou forte. Touchez une case : la voilure, et pourquoi (● mesuré avec vos voiles notées · ○ les fiches Incidence et vos habitudes · ◐ ajusté par la nuit ou la mer). « 🖨 Imprimer la table » pour la plastifier. <strong>Dernière navigation</strong> (depuis le 22 novembre) : le dernier passage en « % de la polaire », le jour et la nuit ; « Détails › » ouvre la liste des passages, à cocher seuls ou à plusieurs, comparés à la polaire en usage ou à Escale, par allure, la première moitié contre la seconde.</p></li>
+        <li><p><strong>⚙</strong> (en haut de la page) — les réglages de la table : à partir de quelle hauteur de vagues la mer est formée ou forte, et ce qu’elle change au près (ris plus tôt, trinquette) et au portant (pas de spi, gennaker plus tôt roulé), et la nuit (ni spi ni gennaker, ris plus tôt). Enregistrés pour le bateau (Catherine et Bertrand voient la même table). On y règle aussi l’apprentissage : tester une nouvelle polaire sur les jours que l’actuelle n’a jamais vus, et ne rien apprendre tant que la girouette ou le loch est « à faire » (une girouette faussée fausserait la polaire).</p></li>
+        <li><p><strong>2 · Calibration</strong> — la polaire face à Escale et aux versions d’avant, la dernière proposition et pourquoi elle est passée ou non, Les versions (Adopter, Rejeter, Revenir), et ce que l’automate a vu sur les instruments.</p></li>
+        <li><p><strong>3 · Export</strong> — vers le B&amp;G, NavimetriX ou un tableur, avec le pas-à-pas (plus bas).</p></li>
+        <li><p><strong>4 · Instruments</strong> — le loch, la girouette, la carène : l’état de chacun, ses alertes, et le journal technique du bord. Depuis le 22 novembre, chaque carte dit la vérification du lundi et a « <strong>↻ Vérifier maintenant</strong> » (≈ 40 secondes) ; « Détails › » montre les courbes : le loch jour par jour dans sa bande et sa dérive cumulée, le saut du vent à chaque virement et à chaque empannage, dit « sûr » ou « pas encore sûr », et la correction qu’en tirerait le B&amp;G (un mât tournant non compensé donne la même signature : le vérifier d’abord), la carène semaine par semaine. Au portant, les deux amures vont dans le même sens : le courant ne s’y compense pas, et la page ne le prend pas pour le loch. Après une correction, notez-la (« Vent réel corrigé dans le B&amp;G », « Girouette recalée », « Coques nettoyées ») : la mesure repart de zéro.</p></li>
+      </ul>
+      <p><strong>🦊 Demander au Renard</strong>, au pied de chaque « Détails » : le Renard s’ouvre sur la conversation « ⛵ Polaires — … » (la même à chaque fois : on la retrouve, on la poursuit), la question est proposée, et les chiffres de la page partent avec elle — le Renard ne cite que ceux-là, plus ses manuels. Relisez la question, changez-la si vous voulez, puis 🦊.</p>
+      <p><strong>Sur la carte</strong> : 🎨 → Couleur de la trace → <strong>% de la polaire</strong> — la vitesse dans l’eau comparée à la polaire en usage, au vent et à l’angle du moment : rouge sous 70 %, vert à 100 %, bleu au-delà de 110 % ; au moteur ou sous 4 nœuds de vent, un trait gris en pointillé. Pour vous et la famille seulement, jamais sur la carte publique.</p>
+    </div>
+
     <div class="update">
       <h3>Ce qui a changé le 28 octobre</h3>
       <div class="tbl">
@@ -627,7 +641,7 @@
   <section id="exporter" aria-labelledby="h-exporter">
     <p class="eyebrow">Dans vos outils</p>
     <h2 id="h-exporter">Exporter la polaire vers le B&amp;G ou NavimetriX</h2>
-    <p>Dans l’app : <strong>⛵ Polaires → Voir → ⬇ Exporter la polaire</strong>. C’est la polaire <em>en usage</em>, celle que suit le routage : la vitesse surface au loch corrigé, avec vos vraies voiles, en eau plate. Elle est plus basse qu’une polaire de chantier — c’est voulu.</p>
+    <p>Dans l’app : <strong>⛵ Polaires → 3 · Export</strong>. C’est la polaire <em>en usage</em>, celle que suit le routage : la vitesse surface au loch corrigé, avec vos vraies voiles, en eau plate. Elle est plus basse qu’une polaire de chantier — c’est voulu.</p>
     <ul class="todo">
       <li><p><strong>B&amp;G — le processeur de voile (Triton Edge).</strong> Fichier <code>.txt</code> au format Expedition, avec les angles cibles au près et au portant. Sur l’iPad, rejoindre le Wi-Fi du processeur (nom et clé sur la carte à QR code et au dos du boîtier), ouvrir <code>192.168.76.1</code> → <em>Corrections and targets</em> → <em>Polars</em> → ⤢ → <strong>d’abord <em>Export</em></strong> (garder la table actuelle), puis <em>Load from file</em>. Les cibles servent ensuite à tous les écrans : laylines « Polar » et SailSteer du Zeus SR, les Triton. ⚠️ <em>Load from file</em> remplace la table du B&amp;G.</p></li>
       <li><p><strong>NavimetriX.</strong> Fichier <code>.pol</code> (grille à tabulations). Enregistrer dans Fichiers, puis dans NavimetriX : <em>My Boat</em> → toucher la polaire → <em>Import a Polar</em>. Avec le compte NavimetriX, elle se synchronise sur tous les appareils.</p></li>

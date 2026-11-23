@@ -1,9 +1,9 @@
 {
  "v": 1,
- "sources": "9f05d73673b1fd3f",
- "sha256": "323960d628eb5c7b8d5a5f925a4482b6c0e5d58fd2e82e0af3fc23f10e0150bf",
- "bytes": 525594,
- "builtAt": "2026-11-09T18:12:19.659Z",
+ "sources": "e344be000e500532",
+ "sha256": "37715ed4798e11b2b4e116d5d9a601fa284e0343f4e56c2a533eb2a253af8684",
+ "bytes": 525603,
+ "builtAt": "2026-11-23T04:59:50.704Z",
  "node": ">=20",
  "charts": "/routing/charts/v1/"
 }

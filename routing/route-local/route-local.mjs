@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ⚠️⚠️ FICHIER GÉNÉRÉ — scripts/routing/build-route-local-bundle.mjs (sources 9f05d73673b1fd3f, 66 fichiers).
+// ⚠️⚠️ FICHIER GÉNÉRÉ — scripts/routing/build-route-local-bundle.mjs (sources e344be000e500532, 67 fichiers).
 // Le routeur de Wang'ap pour le PC du bord : node route-local.mjs --help.
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -14247,7 +14247,7 @@ var polar_wangap_default = {
 	}
 };
 //#endregion
-//#region node_modules/tz-lookup/tz.js
+//#region ../../../node_modules/tz-lookup/tz.js
 var require_tz = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	function tzlookup(Y, W) {
 		"use strict";
