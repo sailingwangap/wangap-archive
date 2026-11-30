@@ -74,6 +74,14 @@
     ['pp', t('L’univers Petit Prince', 'The Little Prince world')], ['carte', t('La carte', 'The map')], ['mise', t('La mise en page', 'Layout')],
     ['menu', t('Le menu / la navigation', 'Menu / navigation')], ['anim', t('Les animations', 'Animations')],
   ];
+  // APP-REDESIGN (25 nov.) — les questions propres à un design (`qs` dans wg.js : pick · text · select), à la place
+  // des questions générales ; enregistrées dans le même avis (mêmes clés plates).
+  const customQs = (qs, a) => qs.map((q) => {
+    const label = esc(t(q.fr, q.en));
+    if (q.type === 'pick') return `<fieldset class="wg-q"><legend>${label}</legend><div class="wg-chips">${q.opts.map(([v, fr, en]) => `<button type="button" class="wg-chip" aria-pressed="${a[q.k] === v}" data-pick="${q.k}" data-v="${v}">${esc(t(fr, en))}</button>`).join('')}</div></fieldset>`;
+    if (q.type === 'select') return `<label class="wg-q"><span>${label}</span><select data-k="${q.k}"><option value="">—</option>${q.opts.map(([v, l]) => `<option value="${v}"${a[q.k] === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+    return `<label class="wg-q"><span>${label}</span><textarea data-k="${q.k}" rows="3">${esc(a[q.k] || '')}</textarea></label>`;
+  }).join('');
   const STARS = () => [t('Pas pour nous', 'Not for us'), t('Bof', 'Meh'), t('Pourquoi pas', 'Why not'), t('J’aime bien', 'I like it'), t('Coup de cœur', 'Love it')];
 
   function mountDemo() {
@@ -107,12 +115,13 @@
             <div class="wg-stars" role="radiogroup">${STARS().map((l, i) => `<button type="button" role="radio" aria-checked="${a.note === i + 1}" data-note="${i + 1}" title="${esc(l)}">${a.note > i ? '★' : '☆'}</button>`).join('')}
               <span class="wg-star-label">${a.note ? esc(STARS()[a.note - 1]) : ''}</span></div>
           </fieldset>
+          ${meta.qs ? customQs(meta.qs, a) : `
           <label class="wg-q"><span>👍 ${t('Ce que j’aime', 'What I like')}</span><textarea data-k="like" rows="3" placeholder="${t('Les couleurs, une idée, un détail…', 'The colours, an idea, a detail…')}">${esc(a.like || '')}</textarea></label>
           <label class="wg-q"><span>👎 ${t('Ce que je n’aime pas', 'What I dislike')}</span><textarea data-k="dislike" rows="3" placeholder="${t('Ce qui gêne, ce qui ne nous ressemble pas…', 'What bothers me, what isn’t us…')}">${esc(a.dislike || '')}</textarea></label>
           <label class="wg-q"><span>✏️ ${t('Ce que j’améliorerais ou changerais', 'What I would improve or change')}</span><textarea data-k="change" rows="3" placeholder="${t('Plus de…, moins de…, à la place de…', 'More…, less…, instead of…')}">${esc(a.change || '')}</textarea></label>
           <fieldset class="wg-q"><legend>${t('À garder de ce design, quel que soit le choix final', 'Worth keeping from this design, whatever the final choice')}</legend>
             <div class="wg-chips">${KEEP().map(([k, l]) => `<button type="button" class="wg-chip" aria-pressed="${(a.keep || []).includes(k)}" data-keep="${k}">${esc(l)}</button>`).join('')}</div>
-          </fieldset>
+          </fieldset>`}
           <div class="wg-save" aria-live="polite">${saveText(rec)}</div>
           <div class="wg-panel-foot">
             <button type="button" class="wg-done">${a.done ? '✓ ' + t('Avis donné', 'View given') : t('J’ai fini pour ce design', 'I’m done with this design')}</button>
@@ -145,6 +154,8 @@
       if (e.target.closest('.wg-x')) return close();
       const s = e.target.closest('[data-note]');
       if (s) { update({ note: Number(s.dataset.note) }); return render(); }
+      const pk = e.target.closest('[data-pick]');
+      if (pk) { update({ [pk.dataset.pick]: pk.dataset.v }); return render(); }
       const c = e.target.closest('[data-keep]');
       if (c) { const keep = new Set(read(d)?.answers?.keep || []); keep.has(c.dataset.keep) ? keep.delete(c.dataset.keep) : keep.add(c.dataset.keep); update({ keep: [...keep] }); return render(); }
       if (e.target.closest('.wg-done')) {

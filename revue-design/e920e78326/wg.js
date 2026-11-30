@@ -86,6 +86,21 @@
       xpFr: 'La v4 telle quelle, avec la photo que vous avez choisie tous les deux — à la barre, le premier essai de 2023 — désormais fixe à l’accueil, le grand titre une à deux tailles plus petit, et le menu vérifié sur iPhone, iPad et ordinateur, en portrait comme en paysage — plus compact quand le téléphone est tenu en largeur.',
       xpEn: 'v4 as it was, with the photo you both chose — at the helm, the first sea trial in 2023 — now fixed on the opening page, the big title one or two sizes smaller, and the menu checked on iPhone, iPad and computer, portrait and landscape — more compact when the phone is held sideways.',
       fonts: 'Georgia (Wang’ap) · police système', palette: ['#14284B', '#E8B059', '#9EC3E0', '#F6EBDA', '#1B4572', '#6B2333'], pp: 3 },
+    // APP-REDESIGN (25 nov.) — l'APPLICATION (skipper · famille) au langage de d11 : la grille (choisie par Flavien le 25 nov.).
+    // `qs` : les questions propres à ce design (survey.js les montre à la place des questions générales).
+    { id: 'd12', file: 'd12-l-application.html', fr: 'L’application — la grille', en: 'The app — the grid',
+      moodFr: 'Votre application aux couleurs du site : cinq cases en bas, la grille ☰ qui tient sur un écran, 🔍 pour tout retrouver, l’avatar qui règle l’appareil.', moodEn: 'Your app in the website’s colours: five tabs at the bottom, the ☰ grid that fits on one screen, 🔍 to find anything, the avatar that sets the device.',
+      xpFr: 'Choisissez iPhone, iPad ou ordinateur, Skipper ou Famille, Jour ou Nuit rouge. Touchez une case ou une tuile : vous voyez la page d’AUJOURD’HUI (capture avec des données inventées), ou « Demain » quand la maquette existe. Les cases 4 et 5 sont à votre choix. « Correspondance » : où est passée chaque fonction d’aujourd’hui.', xpEn: 'Pick iPhone, iPad or computer, Skipper or Family, Day or Red night. Tap a tab or a tile: you see TODAY’s page (a capture with made-up data), or « Demain » when the mockup exists. Tabs 4 and 5 are yours to choose. « Correspondance »: where each of today’s features went.',
+      fonts: 'Georgia (Wang’ap) · police système', palette: ['#14284B', '#E8B059', '#2C5282', '#1F6F8B', '#A8730F', '#C0503A'], pp: 2,
+      qs: [
+        { k: 'missing', type: 'text', fr: 'Ce que je n’ai pas trouvé (ou cherché longtemps)', en: 'What I could not find (or searched for a long time)' },
+        { k: 'tab4', type: 'select', fr: 'Ma case 4', en: 'My tab 4', opts: [['routage', 'Routage'], ['messages', 'Messages'], ['performance', 'Performance'], ['renard', 'Le Renard'], ['tech', 'Tech'], ['carte', 'Carte'], ['cockpit', 'Cockpit'], ['agenda', 'Agenda'], ['traversees', 'Traversées'], ['rejouer', 'Rejouer'], ['galerie', 'Galerie']] },
+        { k: 'tab5', type: 'select', fr: 'Ma case 5', en: 'My tab 5', opts: [['messages', 'Messages'], ['routage', 'Routage'], ['performance', 'Performance'], ['renard', 'Le Renard'], ['tech', 'Tech'], ['carte', 'Carte'], ['cockpit', 'Cockpit'], ['agenda', 'Agenda'], ['traversees', 'Traversées'], ['rejouer', 'Rejouer'], ['galerie', 'Galerie']] },
+        { k: 'grid', type: 'pick', fr: 'Le nouveau Menu (la grille) : vous y retrouvez-vous ?', en: 'The new Menu (the grid): can you find your way around?', opts: [['oui', 'Oui', 'Yes'], ['presque', 'Presque', 'Almost'], ['non', 'Non', 'No']] },
+        // 26 nov. (Flavien) — la feuille ⛵ Voilure : l'avatar ou la pastille du Cockpit, la voilure proposée à confirmer ou corriger.
+        { k: 'voilure', type: 'pick', fr: 'La feuille ⛵ Voilure (avatar ou pastille du Cockpit) : pratique pour confirmer, corriger ou noter la voilure ?', en: 'The ⛵ Sails sheet (avatar or Cockpit pill): handy to confirm, correct or log the sails?', opts: [['oui', 'Oui', 'Yes'], ['presque', 'Presque', 'Almost'], ['non', 'Non', 'No']] },
+        { k: 'notes', type: 'text', fr: 'Notes libres', en: 'Free notes' },
+      ] },
   ];
 
   let lang = store.get('wg-revue-lang') || ((navigator.language || 'fr').startsWith('fr') ? 'fr' : 'en');
