@@ -7,7 +7,7 @@
 <title>Wang'ap — Revue du design</title>
 <link rel="icon" href="/favicon.svg">
 <!-- ?v= : le service worker de l'application (déjà installé chez Catherine et Bertrand) sert d'abord SA copie des fichiers de même origine ; une adresse nouvelle n'est jamais dans son cache. ⚠️ Après toute modification de wg.js / survey.js / wg.css / data-*.js : changer ce ?v= (verify-design-survey vérifie qu'il est le même partout). -->
-<link rel="stylesheet" href="wg.css?v=20261113a">
+<link rel="stylesheet" href="wg.css?v=20261126a">
 <style>
   :root {
     --bg: #FBF7EF; --card: #FFFFFF; --ink: #1D2B44; --muted: #5E6B7A; --line: #E7E1D4;
@@ -86,7 +86,7 @@
   .btn.primary { background: var(--ink); color: #fff; }
   .btn.ghost { background: #fff; color: var(--ink); border: 1.5px solid #CFC7B6; }
 
-  .d7, .d8, .d9, .d10, .d11 { margin: 22px 0 0; border: 1.5px solid #D9C79F; box-shadow: 0 8px 30px rgba(29,43,68,.10); }
+  .d7, .d8, .d9, .d10, .d11, .d12 { margin: 22px 0 0; border: 1.5px solid #D9C79F; box-shadow: 0 8px 30px rgba(29,43,68,.10); }
   .d7 .shots { background: #E9DEC4; }
   .d8 { border-color: #E8B059; }
   .d8 .shots { background: #14284B; }
@@ -96,11 +96,13 @@
   .d10 .shots { background: #0B1730; }
   .d11 { border-color: #E8B059; }
   .d11 .shots { background: #0B1730; }
+  .d12 { border-color: #14284B; }
+  .d12 .shots { background: #14284B; }
   .d7-k { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .chip.new { background: #1D2B44; color: #F4ECDB; }
   .chip.was { background: #EFE6D2; color: #5E6B7A; }
-  .d7 .from, .d8 .from, .d9 .from, .d10 .from, .d11 .from { margin: 0; font-size: 14px; color: var(--muted); }
-  @media (min-width: 760px) { .d7, .d8, .d9, .d10, .d11 { display: grid; grid-template-columns: 1.15fr 1fr; } .d7 .shots, .d8 .shots, .d9 .shots, .d10 .shots, .d11 .shots { aspect-ratio: auto; min-height: 340px; } }
+  .d7 .from, .d8 .from, .d9 .from, .d10 .from, .d11 .from, .d12 .from { margin: 0; font-size: 14px; color: var(--muted); }
+  @media (min-width: 760px) { .d7, .d8, .d9, .d10, .d11, .d12 { display: grid; grid-template-columns: 1.15fr 1fr; } .d7 .shots, .d8 .shots, .d9 .shots, .d10 .shots, .d11 .shots, .d12 .shots { aspect-ratio: auto; min-height: 340px; } }
   .next { margin: 18px 0 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 18px; border: 2px dashed #CBBFA6; border-radius: 20px; background: repeating-linear-gradient(135deg, rgba(232,176,89,.06) 0 12px, transparent 12px 24px), #FFFDF8; color: var(--ink); text-decoration: none; }
   .next-n { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--ink); color: #fff; font: 700 20px/44px var(--serif); text-align: center; }
   .next-b { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; }
@@ -136,20 +138,22 @@
   </div>
 </div></header>
 <main id="app"></main>
-<script src="data.js?v=20261113a"></script>
-<script src="wg.js?v=20261113a"></script>
-<script src="survey.js?v=20261113a"></script>
+<script src="data.js?v=20261126a"></script>
+<script src="wg.js?v=20261126a"></script>
+<script src="survey.js?v=20261126a"></script>
 <script>
 (function () {
   const { t, esc, DESIGNS } = WG;
   // Les six propositions du 17 oct., puis d7 — la synthèse (10 nov.) —, d8, sa v2
   // (11 nov.), d9, sa v3, et d10, sa v4 (12 nov.), présentées à part.
-  const SIX = DESIGNS.filter((d) => !['d7', 'd8', 'd9', 'd10', 'd11'].includes(d.id));
+  const SIX = DESIGNS.filter((d) => !['d7', 'd8', 'd9', 'd10', 'd11', 'd12'].includes(d.id));
   const D7 = DESIGNS.find((d) => d.id === 'd7');
   const D8 = DESIGNS.find((d) => d.id === 'd8');
   const D9 = DESIGNS.find((d) => d.id === 'd9');
   const D10 = DESIGNS.find((d) => d.id === 'd10');
   const D11 = DESIGNS.find((d) => d.id === 'd11');
+  // APP-REDESIGN (25 nov.) — d12 : l'APPLICATION (pas la page publique), trois façons de tout trouver.
+  const D12 = DESIGNS.find((d) => d.id === 'd12');
   // Une synthèse, en grand sous les six.
   const special = (D, num, chip, from) => {
     const st = WGS.status(D.id);
@@ -246,7 +250,9 @@
           </div>
         </article>`).join('')}
       </div>
-      ${special(D11, 11, `<span class="chip new">✨ ${t('Nouveau · d’après vos avis sur la v4', 'New · built from your views on v4')}</span>`,
+      ${special(D12, 12, `<span class="chip new">✨ ${t('Nouveau · l’application, pour vous et la famille', 'New · the app, for you and the family')}</span>`,
+        t('Pas le site cette fois : l’application que vous utilisez à bord, et la famille à la maison, aux couleurs du site. Cinq cases, la grille ☰ sur un seul écran, 🔍 pour tout retrouver. Touchez une tuile : vous voyez la page d’aujourd’hui (avec des données inventées). Dites-nous ce que vous n’avez pas trouvé, vos cases 4 et 5, et si vous vous retrouvez dans le nouveau Menu.', 'Not the website this time: the app you use on board, and the family at home, in the website’s colours. Five tabs, the ☰ grid on one screen, 🔍 to find anything. Tap a tile: you see today’s page (with made-up data). Tell us what you could not find, your tabs 4 and 5, and whether you can find your way around the new Menu.'))}
+      ${special(D11, 11, `<span class="chip was">${t('Approuvé le 13 nov. · en ligne', 'Approved on 13 Nov. · live')}</span>`,
         t('La v4 reste la base. Ce qui change : votre photo à la barre (votre choix à tous les deux) fixée à l’accueil ; le grand titre une à deux tailles plus petit ; le menu vérifié sur iPhone, iPad et ordinateur, en portrait et en paysage, plus compact quand le téléphone est tenu en largeur.', 'v4 stays the base. What changed: your photo at the helm (you both chose it) fixed on the opening page; the big title one or two sizes smaller; the menu checked on iPhone, iPad and computer, portrait and landscape, more compact when the phone is held sideways.'))}
       ${special(D10, 10, `<span class="chip was">${t('D’après vos avis du 12 nov.', 'Built from your views of 12 Nov.')}</span>`,
         t('La v3 reste la base. Ce qui change après vos avis du 12 nov. : la première page de la v2 revient (les étoiles, l’orbite, la grande phrase), avec un cadre bien plus grand, à la forme de la photo, pour la voir presque entière — à choisir parmi vos quatre photos ; les deux cartes harmonisées : la même mappemonde, le même trait, les mêmes escales.', 'v3 stays the base. What changed after your views of 12 Nov.: v2’s opening page is back (the stars, the orbit, the big sentence), with a much larger frame shaped like the photo so you see almost all of it — pick one of your four photos; both maps harmonised: the same world map, the same line, the same stops.'))}

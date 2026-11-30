@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nanum+Brush+Script&text=%ED%99%98%EA%B0%91&display=swap" rel="stylesheet">
 <!-- ?v= : le service worker de l'application (déjà installé chez Catherine et Bertrand) sert d'abord SA copie des fichiers de même origine ; une adresse nouvelle n'est jamais dans son cache. ⚠️ Après toute modification de wg.js / survey.js / wg.css / data-*.js : changer ce ?v= (verify-design-survey vérifie qu'il est le même partout). -->
-<link rel="stylesheet" href="wg.css?v=20261113a">
+<link rel="stylesheet" href="wg.css?v=20261126a">
 <script>try { if (localStorage.getItem('wg-d11-theme') === 'night') document.documentElement.setAttribute('data-theme', 'night'); } catch (e) { /* navigation privée */ }</script>
 <style>
 /* Design 11 — « La Synthèse v5 » (13 nov.). La v4 (d10) avec :
@@ -592,8 +592,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 </head>
 <body data-design="d11">
 <div id="app"></div>
-<script src="data-d9.js?v=20261113a"></script>
-<script src="wg.js?v=20261113a"></script>
+<script src="data-d9.js?v=20261126a"></script>
+<script src="wg.js?v=20261126a"></script>
 <script>
 (function () {
   const { D, t, esc } = WG;
@@ -1537,6 +1537,6 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
   render();
 })();
 </script>
-<script src="survey.js?v=20261113a"></script>
+<script src="survey.js?v=20261126a"></script>
 </body>
 </html>

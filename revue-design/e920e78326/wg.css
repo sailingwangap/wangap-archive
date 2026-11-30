@@ -98,3 +98,6 @@
 
 /* Le bandeau « démo » discret (facultatif : <div class="wg-demo-flag">). */
 .wg-demo-flag { position: fixed; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 890; background: rgba(29,43,68,.85); color: #fff; font: 600 11px/1 -apple-system, sans-serif; padding: 6px 9px; border-radius: 999px; letter-spacing: .03em; pointer-events: none; }
+/* APP-REDESIGN (25 nov.) — d12 : les listes de choix du questionnaire (« Ma case 4 / 5 »). */
+.wg-q select { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 0 10px; border: 1.5px solid #D9C79F; border-radius: 12px; background: #FFFCF2; font: inherit; font-size: 15px; color: inherit; }
+.wg-q select:focus { outline: none; border-color: #1B9AAA; background: #fff; }

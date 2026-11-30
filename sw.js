@@ -184,7 +184,7 @@
 // away the journal it exists to protect.
 //
 // So: bump CACHE_NAME on a release again, as the repo always said.
-const CACHE_NAME = 'wangap-v383';
+const CACHE_NAME = 'wangap-v396';
 const IMAGE_CACHE = 'wangap-images-v1';
 const TILE_CACHE = 'wangap-tiles-v1';
 // V3.4 item 2 — Supabase REST responses: the offline journal. Unversioned on
@@ -196,8 +196,9 @@ const API_CACHE = 'wangap-api-v1';
 // et le worker du routage (src/lib/localRouting/browserStore.js) y écrivent
 // aussi eux-mêmes ; une tuile a son empreinte dans l'adresse (`?v=`).
 const ROUTING_CACHE = 'wangap-routing-v1';
-// V3.44.1 — les pages d'aide de B&C (/aide/routage.html, /aide/polaires.html, leurs images) : réseau
-// d'abord, gardées pour relire hors ligne en mer. Hors CACHE_NAME, sinon chaque version les effacerait.
+// V3.44.1 — les pages d'aide de B&C (/aide/routage.html, /aide/polaires.html, /aide/vent-vrai.html et son
+// /aide/claude-vent-vrai.md — HELP-WIND, 27 nov. —, leurs images) : réseau d'abord, gardées pour relire hors
+// ligne en mer dès la première ouverture. Hors CACHE_NAME, sinon chaque version les effacerait.
 const AIDE_CACHE = 'wangap-aide-v1';
 // ADR-0043 phase 6 — la marque « appareil d'un compte » (le pré-cache en deux parts, plus bas). Non
 // versionné : une mise à jour doit la retrouver. Hors du préfixe `wangap-v` (jamais pris pour une
