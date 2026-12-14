@@ -1,0 +1,1 @@
+var e=`3.88.1`,t={fr:`V3.88 · La mer au Cockpit, les conditions des 24 h en un geste`,en:`V3.88 · The sea in the Cockpit, the last 24 h conditions in one tap`};export{t as n,e as t};

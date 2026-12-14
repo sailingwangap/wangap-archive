@@ -1,1 +1,0 @@
-var e=`3.72.0`,t={fr:`V3.72 · La nouvelle appli sur iPad et ordinateur`,en:`V3.72 · The new app on iPad and computer`};export{t as n,e as t};

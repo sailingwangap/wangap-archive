@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ⚠️⚠️ FICHIER GÉNÉRÉ — scripts/routing/build-route-local-bundle.mjs (sources 9c30335894035c5f, 69 fichiers).
+// ⚠️⚠️ FICHIER GÉNÉRÉ — scripts/routing/build-route-local-bundle.mjs (sources 53c27da25a70eefd, 80 fichiers).
 // Le routeur de Wang'ap pour le PC du bord : node route-local.mjs --help.
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -1827,6 +1827,24 @@ async function fetchEnsembleGrids(model, bbox, { step = 2, days = 10, cacheDir, 
 	};
 	return grids;
 }
+Object.freeze({
+	ecmwf_ifs: 7,
+	gfs_seamless: 5
+});
+Object.freeze({
+	ecmwf_ifs: [
+		0,
+		6,
+		12,
+		18
+	],
+	gfs_seamless: [
+		0,
+		6,
+		12,
+		18
+	]
+});
 var DUMMY_SCENARIOS = [
 	"trade",
 	"calm",
@@ -4173,6 +4191,15 @@ function exactZones(rings) {
 }
 //#endregion
 //#region scripts/routing/lib/isochrone.mjs
+/**
+* LES ALLURES du moteur (les heures `upwindH` · `reachH` · `downH` d'une route, à la voile seulement) : au près sous
+* `reach` (60°), au travers jusqu'à `down` (120°), au portant au-delà. ROUTAGE-SIMPLE (lot E) : « % portant »
+* (departures.mjs downwindPct) lit la même borne — une seule définition.
+*/
+var SAIL_SECTOR_TWA = Object.freeze({
+	reach: 60,
+	down: 120
+});
 var DEFAULT_LIMITS = {
 	maxTws: 26,
 	maxGust: 34,
@@ -4316,7 +4343,7 @@ function route(opts) {
 		}
 		if (best) break;
 		iso = [...bySector.values()];
-		if (closest && closest.dq <= 3 * closest.reach && !iso.includes(closest.node)) iso.push(closest.node);
+		if (closest && closest.dq <= 3 / dtH * closest.reach && !iso.includes(closest.node)) iso.push(closest.node);
 		if (!iso.length) return beyondForecast ? {
 			ok: false,
 			short: true,
@@ -4364,8 +4391,8 @@ function route(opts) {
 		const h = (b.t - a.t) / 36e5;
 		distanceNm += distNm(a, b);
 		if (a.mode === "moteur") motorH += h;
-		else if (a.twa < 60) upwindH += h;
-		else if (a.twa < 120) reachH += h;
+		else if (a.twa < SAIL_SECTOR_TWA.reach) upwindH += h;
+		else if (a.twa < SAIL_SECTOR_TWA.down) reachH += h;
 		else downH += h;
 		maxTws = Math.max(maxTws, a.tws || 0);
 		if (a.gust != null) maxGust = Math.max(maxGust ?? 0, a.gust);
@@ -6243,6 +6270,72 @@ var DEP_ROWS = [
 	"prudent"
 ];
 var r1 = (x) => x == null || !Number.isFinite(x) ? null : Math.round(x * 10) / 10;
+/**
+* ROUTAGE-SIMPLE (ADR-0047, lot E — Flavien, 6 déc. : « ok propose this ») — LE PLAN DES DÉPARTS, LÉGER OU ENTIER.
+* `request.options.departures` (D39 E1, au skipper — D22 ter) :
+*   · `true` (aujourd'hui, et tout ce qui n'est pas un objet lisible) → le plan ENTIER : un départ toutes les 3 h sur
+*     48 h (17 départs × chaque modèle) — À L'OCTET le calcul d'avant ;
+*   · `{ count, stepH }` → un plan LÉGER : `count` départs, un toutes les `stepH` heures, à partir de l'heure de la
+*     demande (« Quand partir ? » de l'aperçu : `{ count: 4, stepH: 6 }` — 4 × 6 routes au lieu de 17 × 6).
+* BORNÉ ici, la règle partagée du routeur, des Web Workers et du PC du bord (core.mjs `gateOptions` la rejoue avant
+* le calcul) : `count` 1 – 8 et `stepH` 1 – 12 heures entières, et jamais au-delà des 48 h du plan entier
+* ((count − 1) × stepH ≤ 48) — un plan léger ne coûte jamais plus que l'entier. → null (le plan entier) | { count, stepH }
+*/
+var DEP_PLAN_FULL = Object.freeze({
+	spanH: 48,
+	stepH: 3
+});
+var DEP_PLAN_BOUNDS = Object.freeze({
+	count: [1, 8],
+	stepH: [1, 12],
+	spanH: 48
+});
+function departurePlanShape(opt) {
+	if (!opt || typeof opt !== "object" || Array.isArray(opt)) return null;
+	const c0 = Math.round(Number(opt.count));
+	const s0 = Math.round(Number(opt.stepH));
+	if (!Number.isFinite(c0) || !Number.isFinite(s0)) return null;
+	const B = DEP_PLAN_BOUNDS;
+	const stepH = Math.min(B.stepH[1], Math.max(B.stepH[0], s0));
+	return {
+		count: Math.min(B.count[1], Math.max(B.count[0], c0), Math.floor(B.spanH / stepH) + 1),
+		stepH
+	};
+}
+/** Les départs du plan (pur) : le plan entier (`shape` null) ou le léger. → [ms] */
+function departurePlanDeps(departMs, shape = null) {
+	const deps = [];
+	if (shape) {
+		for (let i = 0; i < shape.count; i++) deps.push(departMs + i * shape.stepH * 36e5);
+		return deps;
+	}
+	for (let d = departMs; d <= departMs + DEP_PLAN_FULL.spanH * 36e5; d += DEP_PLAN_FULL.stepH * 36e5) deps.push(d);
+	return deps;
+}
+/** Le plan d'un résultat a-t-il cette forme ? (la reprise d'une base, reuse.mjs baseHas) — mêmes départs, même pas. */
+function departurePlanMatches(plan, departMs, shape = null) {
+	if (!Array.isArray(plan) || !plan.length) return false;
+	const want = departurePlanDeps(departMs, shape);
+	return plan.length === want.length && plan.every((d, i) => d?.dep === want[i]);
+}
+/**
+* ROUTAGE-SIMPLE (lot E) — « % PORTANT » : la part du temps EN ROUTE passée À LA VOILE au vent réel d'au moins
+* `SAIL_SECTOR_TWA.down` (120°) — la règle du moteur lui-même (isochrone.mjs : près < 60° ≤ travers < 120° ≤ portant ;
+* le moteur n'est d'aucune allure). Un entier 0 – 100 ; le temps d'attente au large (`waitH`) n'en est pas.
+*/
+function downwindPct(points) {
+	let run = 0;
+	let down = 0;
+	if (!Array.isArray(points)) return null;
+	for (let i = 0; i < points.length - 1; i++) {
+		const a = points[i];
+		const h = (points[i + 1].t - a.t) / 36e5;
+		if (!(h > 0)) continue;
+		run += h;
+		if (a.mode !== "moteur" && a.twa != null && a.twa >= SAIL_SECTOR_TWA.down) down += h;
+	}
+	return run > 0 ? Math.round(down / run * 100) : null;
+}
 var LEVELS$2 = [
 	"élevée",
 	"moyenne",
@@ -6389,7 +6482,8 @@ function cellStats(points, { L, to, isNight, arrivalLight, waitH = 0, fuelLph = 
 			decayPct: fat.decayPct,
 			score: fat.score,
 			top: fat.runs[0] || null
-		}
+		},
+		downPct: downwindPct(points)
 	};
 }
 /**
@@ -6431,6 +6525,7 @@ function bilanOf(points, { zones = null, ...opts }) {
 		hWave2: s.hWave2,
 		nightH: s.nightH,
 		nights: s.nights,
+		downPct: s.downPct,
 		fatigue: {
 			overH: s.fatigue.overH,
 			restedH: s.fatigue.restedH,
@@ -7390,10 +7485,17 @@ function effectiveLimits(reqLimits) {
 	};
 	for (const k of crewKeys) limits[k] = prefs0[k];
 	if (reqLimits?.nightPolarPct != null) limits.nightPolarPct = prefs0.nightPolarPct;
+	if (reqLimits?.efficiency != null) limits.efficiency = efficiencyOf(reqLimits.efficiency);
 	return {
 		limits,
 		prefs0
 	};
+}
+/** Le rendement de la polaire, borné (0,5 – 1,2) ; illisible → celui du moteur (0,95). Le même pour le routeur, l'appareil et le PC du bord. */
+var EFFICIENCY_BOUNDS = Object.freeze([.5, 1.2]);
+function efficiencyOf(v) {
+	const n = Number(v);
+	return v == null || v === "" || !Number.isFinite(n) ? DEFAULT_LIMITS.efficiency : Math.round(Math.min(EFFICIENCY_BOUNDS[1], Math.max(EFFICIENCY_BOUNDS[0], n)) * 1e3) / 1e3;
 }
 /** Le point DEMANDÉ d'un bout de la base (avant d'être ramené en mer), son nom et sa sorte. */
 function basePlace(p) {
@@ -7430,7 +7532,7 @@ function baseHas(base, k, request) {
 		const asked = Math.max(0, Math.min(216, Number(want.windowH) || 48));
 		return bd.deps?.[0] === start && Number(bd.askedH) === asked && sameRows(want.rows, bd.rowsOf ? bd.rows : null);
 	}
-	if (k === "departures") return Array.isArray(base.departures) && base.departures[0]?.dep === start;
+	if (k === "departures") return departurePlanMatches(base.departures, start, departurePlanShape(request?.options?.departures));
 	return true;
 }
 /** La même source de météo (D26) : en direct, précédente, ou fictive avec la même graine et le même scénario. */
@@ -8096,14 +8198,18 @@ function planModelCell(ctx, r) {
 		maxWave: b?.maxWave ?? round1(s.maxWave),
 		limitRatio: ratio,
 		motorH: b?.motorH ?? round1(s.motorH),
-		day: b ? b.day : arrivalLight(ctx.to.lat, ctx.to.lon, r.arrivalMs).day
+		day: b ? b.day : arrivalLight(ctx.to.lat, ctx.to.lon, r.arrivalMs).day,
+		downPct: b?.downPct ?? (Array.isArray(r.points) ? downwindPct(r.points) : null)
 	};
 }
-/** Le meilleur départ : toutes les 3 h sur `spanH`, tous les modèles. ✓ = tous (3 au moins) dans les limites, arrivée médiane de jour, confiance pas faible. */
-async function departurePlan(ctx, { spanH = 48, stepH = 3, onStep = () => {} } = {}) {
+/**
+* Le meilleur départ : tous les modèles à chaque départ. ✓ = tous (3 au moins) dans les limites, arrivée médiane de jour,
+* confiance pas faible. Les départs : le plan ENTIER (toutes les 3 h sur 48 h — `shape` absent : le calcul d'avant, à
+* l'octet) ou LÉGER (`shape` = departures.mjs departurePlanShape : `count` départs toutes les `stepH` h — ROUTAGE-SIMPLE).
+*/
+async function departurePlan(ctx, { shape = null, onStep = () => {} } = {}) {
 	const models = Object.keys(ctx.grids);
-	const deps = [];
-	for (let d = ctx.departMs; d <= ctx.departMs + spanH * 36e5; d += stepH * 36e5) deps.push(d);
+	const deps = departurePlanDeps(ctx.departMs, shape);
 	const jobs = deps.flatMap((departMs) => models.map((model) => ({
 		model,
 		departMs
@@ -9782,7 +9888,10 @@ async function computeAdvice(request, { cacheDir, threads = Math.max(1, os.avail
 			});
 		});
 		if (opt.departures) await tryOpt("departures", async () => {
-			result.departures = await departurePlan(ctx, { onStep: step2 });
+			result.departures = await departurePlan(ctx, {
+				shape: departurePlanShape(opt.departures),
+				onStep: step2
+			});
 		});
 		if (opt.crew) await tryOpt("crew", async () => {
 			result.crewSensitivity = await crewSensitivity(ctx, {
@@ -10078,7 +10187,10 @@ async function followUpAdvice(F) {
 		result.departures = await departurePlan({
 			...ctx,
 			departMs: gridStart
-		}, { onStep: step2 });
+		}, {
+			shape: departurePlanShape(opt.departures),
+			onStep: step2
+		});
 	});
 	if (add.includes("crew")) await tryOpt("crew", async () => {
 		result.crewSensitivity = await crewSensitivity(ctx, {
@@ -14247,7 +14359,7 @@ var polar_wangap_default = {
 	}
 };
 //#endregion
-//#region node_modules/tz-lookup/tz.js
+//#region ../../../../../../../Users/flavienmaire/Documents/code-cursor/JDB_Wang'ap/JDB_wangap/node_modules/tz-lookup/tz.js
 var require_tz = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	function tzlookup(Y, W) {
 		"use strict";

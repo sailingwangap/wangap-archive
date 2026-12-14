@@ -96,7 +96,7 @@
       q:{fr:"L'application semble bloquée sur une ancienne version.",en:'The app seems stuck on an old version.'},
       a:{fr:"Réglages → Maintenance technique → « Forcer la mise à jour ». Ça vide le cache du Service Worker et recharge l'app proprement.",
          en:'Settings → Technical maintenance → "Force update". This clears the Service Worker cache and reloads the app cleanly.'} },
-    { cat:'usage',
+    { cat:'usage', who:'s',
       q:{fr:"J'ai oublié d'ajouter une photo, je peux la rajouter ?",en:'I forgot to add a photo — can I add it later?'},
       a:{fr:"Oui : ouvre le post, ✏️ Modifier, ajoute la photo via le compositeur, puis enregistre.",
          en:'Yes: open the post, ✏️ Edit, add the photo via the composer, then save.'} },
@@ -104,7 +104,7 @@
       q:{fr:"Comment partager un post avec un ami non-connecté ?",en:'How do I share a post with a friend who has no account?'},
       a:{fr:"Si le post est public, copie l'URL et envoie-la — pas besoin de compte. S'il est famille/privé, rends-le public le temps du partage (✏️ → zone → Public), puis re-privatise.",
          en:'If the post is public, copy its URL and send it — no account needed. If it is family/private, make it public for the share (✏️ → zone → Public), then set it back.'} },
-    { cat:'trouble',
+    { cat:'trouble', who:'s',
       q:{fr:"Comment savoir si l'AIS est en panne ?",en:'How do I know if AIS is down?'},
       a:{fr:"Réglages → AIS → panneau d'état. Si le « Flux DB » est rouge depuis plus d'une heure alors que vous êtes en mer, c'est suspect. Au port, le silence est normal (pas d'émission proche ou pause manuelle).",
          en:'Settings → AIS → status panel. If the "DB feed" has been red for over an hour while you are at sea, that is suspicious. In port, silence is normal (no nearby transmission or manual pause).'} },
@@ -148,31 +148,31 @@
       q:{fr:"Le public voit-il où est le bateau en ce moment ?",en:'Can the public see where the boat is right now?'},
       a:{fr:"Non. Les paramètres du bord (vent, vitesse, cap…) et la destination sont réservés à la famille et aux skippers. Le site public ne voit que la trace, avec le délai choisi par les skippers — une position posée à la main attend le même délai. Le mot du bord public est lui aussi en différé, sans position ni destination.",
          en:'No. The boat instruments (wind, speed, heading…) and the destination are for family and skippers only. The public site only sees the track, with the delay the skippers chose — a hand-placed position waits for the same delay. The public word from the boat is delayed too, without position or destination.'} },
-    { cat:'trouble',
+    { cat:'trouble', who:'s',
       q:{fr:"(Skipper) Comment savoir si le collecteur du PC de bord fonctionne ?",en:'(Skipper) How do I know if the boat-PC collector is working?'},
       a:{fr:"Réglages → Navigation & position → 📡 Collecteur du bord : bandeau OK / à surveiller / problème avec ses raisons, version qui tourne à bord, dernier contact, Internet, sources connectées, erreurs et dernières lignes d'activité. Sur le PC, l'icône près de l'horloge est verte quand les envois passent ; clic droit pour pause / redémarrer / quitter.",
          en:'Settings → Navigation & position → 📡 Onboard collector: an OK / watch / problem banner with its reasons, the version running aboard, last contact, Internet, connected sources, errors and latest activity lines. On the PC, the icon by the clock is green when sends go through; right-click to pause / restart / quit.'} },
-    { cat:'offline',
+    { cat:'offline', who:'s',
       q:{fr:"Comment écrire un post depuis le bateau sans réseau ?",en:'How do I write a post from the boat without a connection?'},
       a:{fr:"Compose normalement et valide : en mode Auto, le post est stocké localement et part dès que la connexion revient. Un voyant ↻ reste sur le post tant qu'il n'est pas synchronisé.",
          en:'Compose and submit as usual: in Auto mode the post is stored locally and sent as soon as you reconnect. A ↻ indicator stays on the post until it syncs.'} },
-    { cat:'usage',
+    { cat:'usage', who:'s',
       q:{fr:"Le Renard cite une page de manuel mais je ne la trouve pas.",en:'Le Renard cites a manual page I cannot find.'},
       a:{fr:"Les manuels sont indexés côté serveur (pas dans Drive). Le Renard cite en général un nom de fichier + page (ex. « Manuel-N4.50 p.12 ») — cherche ce PDF dans Drive /Wang'ap Knowledge Base/.",
          en:'Manuals are indexed server-side (not in Drive). Le Renard usually cites a filename + page (e.g. "Manuel-N4.50 p.12") — look for that PDF in Drive /Wang’ap Knowledge Base/.'} },
-    { cat:'trouble',
+    { cat:'trouble', who:'s',
       q:{fr:"J'ai supprimé un post par erreur.",en:'I deleted a post by mistake.'},
       a:{fr:"Les photos et vidéos supprimées vont à la corbeille et restent récupérables 30 jours : Réglages → Sauvegarde & archive → 🗑 Corbeille. Pour le texte d'un post, une restauration est possible depuis la dernière sauvegarde Drive — contacte Flavien.",
          en:'Deleted photos and videos go to the bin and stay recoverable for 30 days: Settings → Backup & archive → 🗑 Bin. For the text of a post, a restore is possible from the latest Drive backup — contact Flavien.'} },
-    { cat:'usage',
+    { cat:'usage', who:'s',
       q:{fr:"(Skipper) « La fin de l'étape approche » : que faire ?",en:'(Skipper) "The end of the leg is near": what do I do?'},
       a:{fr:"Ce rappel apparaît quand l'étape en cours se termine aujourd'hui ou demain (ou que des points n'ont pas d'étape). « ⏩ Prolonger de 2 jours » prolonge l'étape, et le chapitre aussi s'il le faut ; « 📚 Chapitres et étapes » ouvre les réglages ; « Plus tard » le cache jusqu'à demain, sur cet appareil seulement.",
          en:'This reminder shows when the current leg ends today or tomorrow (or when points have no leg). "⏩ Extend by 2 days" extends the leg, and the chapter too if needed; "📚 Chapters and legs" opens the settings; "Later" hides it until tomorrow, on that device only.'} },
-    { cat:'usage',
+    { cat:'usage', who:'s',
       q:{fr:"(Skipper) Où va une photo envoyée à la galerie ?",en:'(Skipper) Where does a photo sent to the gallery go?'},
       a:{fr:"Elle est datée d'après la photo (ou la date que vous indiquez), rangée dans le bon chapitre et la bonne étape, et placée sur la carte : GPS de la photo, sinon la trace à cette heure-là, sinon la dernière position du bateau. Sur la carte, l'interrupteur « Médias » (onglet Trace) les montre.",
          en:'It is dated from the photo (or the date you enter), filed in the right chapter and leg, and placed on the map: the photo’s GPS, else the track at that time, else the boat’s last position. On the map, the "Media" switch (Track tab) shows them.'} },
-    { cat:'trouble',
+    { cat:'trouble', who:'s',
       q:{fr:"(Skipper) Il manque l'original pleine résolution d'une photo.",en:'(Skipper) A photo is missing its full-resolution original.'},
       a:{fr:"Réglages → Sauvegarde & archive → « Récupérer les originaux » liste ces photos (celles d'avant le 26 septembre, et celles écrasées par un bug en septembre–octobre, corrigé). Rattachez-les une par une depuis le téléphone, tant que la pellicule n'est pas vidée.",
          en:'Settings → Backup & archive → "Recover the originals" lists those photos (the ones from before 26 September, and the ones overwritten by a bug in September–October, fixed). Re-attach them one by one from the phone, while the camera roll still has them.'} },
@@ -184,11 +184,11 @@
       q:{fr:"Je ne reçois pas les notifications.",en:'I am not receiving notifications.'},
       a:{fr:"Active-les dans Réglages → Notifications (le navigateur demandera la permission à la première activation), puis choisis lesquelles : nouveaux posts, réponses, photos du soir, position du bateau, « ⛵ Un passage commence (Cockpit) »… Sur iPhone, il faut iOS 16.4+ et l'app installée sur l'écran d'accueil.",
          en:'Enable them in Settings → Notifications (the browser will ask permission on first activation), then pick which ones: new posts, replies, evening photos, boat position, "⛵ A passage starts (Cockpit)"… On iPhone you need iOS 16.4+ and the app installed to the home screen.'} },
-    { cat:'trouble',
+    { cat:'trouble', who:'s',
       q:{fr:"La newsletter ne part pas aux abonnés.",en:'The newsletter is not sending to subscribers.'},
       a:{fr:"L'envoi en masse est volontairement bloqué tant que le domaine d'envoi n'est pas vérifié (étape DNS V2.5). L'« Envoyer un test à moi » fonctionne déjà. Le compositeur affiche un bandeau rouge quand le blocage est actif.",
          en:'Mass-send is intentionally blocked until the sending domain is verified (V2.5 DNS step). "Send a test to me" already works. The composer shows a red banner while the gate is active.'} },
-    { cat:'usage',
+    { cat:'usage', who:'s',
       q:{fr:"Quelle est la différence entre le carnet de maintenance et les to-dos ?",en:'What is the difference between the maintenance log and to-dos?'},
       a:{fr:"Le carnet est rétrospectif (ce qui a été fait, avec heures moteur et historique). Les to-dos sont prospectifs (ce qu'il reste à faire, avec priorité et date butoir).",
          en:'The log is retrospective (what was done, with engine hours and history). To-dos are prospective (what is left to do, with priority and due date).'} },
@@ -211,6 +211,7 @@
   ];
 
   let lang='fr', cat='all';
+  const FAMILY_ONLY = new URLSearchParams(location.search).get('role')==='f';
 
   function setLang(l){
     lang = (l==='en')?'en':'fr';
@@ -241,7 +242,9 @@
   function render(){
     const u=UI[lang];
     const query=document.getElementById('q').value.trim().toLowerCase();
-    let list=FAQ.slice();
+    // AIDE-FAMILLE (2 déc.) : ouverte depuis l'Aide d'un compte famille (`?role=f`), la FAQ montre les questions de la famille
+    // (les questions marquées `who:'s'` sont celles du skipper).
+    let list=FAQ.filter(f=>!FAMILY_ONLY || f.who!=='s');
     if(query){
       list=list.filter(f=>(f.q.fr+f.q.en+f.a.fr+f.a.en).toLowerCase().includes(query));
     } else if(cat!=='all'){

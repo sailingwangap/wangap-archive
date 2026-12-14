@@ -815,7 +815,9 @@
       note:{fr:'Plusieurs sections ont leur propre rubrique détaillée ci-dessus (AIS, chapitres, position, sauvegarde).',en:'Several sections have their own detailed topic above (AIS, chapters, position, backup).'} },
   ];
 
-  let lang='fr', tab='all';
+  // AIDE-FAMILLE (2 déc.) : ouvert depuis l'Aide d'un compte famille (`?role=f`) — l'onglet Famille, et pas le niveau Skipper.
+  const FAMILY_ONLY = new URLSearchParams(location.search).get('role')==='f';
+  let lang='fr', tab=FAMILY_ONLY ? 'family' : 'all';
   function setLang(l){
     lang=(l==='en')?'en':'fr';
     localStorage.setItem('lang', lang);
@@ -833,7 +835,7 @@
     document.getElementById('footerLinks').innerHTML=u.footerLinks;
     document.getElementById('footerNote').textContent=u.footerNote;
     const tabsEl=document.getElementById('tabs'); tabsEl.innerHTML='';
-    ['all','public','family','skipper'].forEach(k=>{
+    ['all','public','family'].concat(FAMILY_ONLY ? [] : ['skipper']).forEach(k=>{
       const b=document.createElement('button');
       b.className='tab'+(tab===k?' active':'');
       b.textContent=u.tabs[k];
@@ -870,7 +872,7 @@
   function render(){
     const u=UI[lang];
     const q=document.getElementById('q').value.trim().toLowerCase();
-    let list=G.slice();
+    let list=G.filter(s=>!FAMILY_ONLY || s.level!=='skipper');
     if(q){
       list=list.filter(s=>{
         const hay=[s.t.fr,s.t.en,s.d.fr,s.d.en,

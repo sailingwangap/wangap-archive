@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-C6D02mtk.js";import{n as t}from"./PageIcon-Dd-OER_M.js";var n=e(),r={milles:`Ruler`,jours:`CalendarRange`,pays:`Stamp`,escales:`MapPinned`,nuits:`MoonStar`,vitesse:`Zap`};function i({m:e}){let i=e&&e.icon===e.defaultIcon?r[e.key]:null;return i?(0,n.jsx)(t,{name:i,size:18}):e?.icon??null}export{i as default};
