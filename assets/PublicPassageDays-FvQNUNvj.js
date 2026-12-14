@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-C6D02mtk.js";import{o as t}from"./PassageDays-8g_eociz.js";var n=e();function r({data:e,lang:r=`fr`}){return!e||e.status===`missing`||e.status===`error`||e.status===`idle`?null:(0,n.jsx)(`div`,{"data-public-days":!0,children:(0,n.jsx)(t,{data:e,lang:r,showEngine:!0,showPoints:!1,showMan:!1,collapsedEvents:!0})})}export{r as default};

@@ -1,0 +1,1 @@
+import{t as e}from"./supabaseArchive-CbYtvhkG.js";function t(){return e}export{t};

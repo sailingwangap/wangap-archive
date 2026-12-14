@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#14284B">
+<title>Wang'ap — l'application, la grille (démo)</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="wg.css?v=20261126a">
+<!-- ADR-0046 (PROPOSÉ) — maquette cliquable de la refonte de l'application (skipper · famille), d'après les réponses
+     de Flavien (docs/design-qa/2026-11-23-reponses-flavien.md, R1 → R20). Autonome : aucune ressource externe, données
+     inventées, AUCUNE position réelle. Le Cockpit est un emplacement (sa maquette est à part). -->
+<style>
+:root{--paper:#FBF6EA;--card:#FFFFFF;--ink:#1D2B44;--muted:#525D6F;--hair:rgba(29,43,68,.13);--hair2:rgba(29,43,68,.28);
+--navy:#14284B;--navy2:#0B1730;--gold:#E8B059;--fw:Georgia,"Times New Roman",serif;--fs:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+--c-accueil:#D9962B;--c-journal:#2C5282;--c-galerie:#0E7C7B;--c-carte:#1F6F8B;--c-cockpit:#A8730F;--c-routage:#5E4687;--c-messages:#C0503A;
+--c-agenda:#8C2F45;--c-polaires:#4F7A3F;--c-renard:#1D5C96;--c-tech:#525D6F;--c-reglages:#14284B;--c-creer:#E8B059;
+--smoke:rgba(20,40,75,.76);--smoke-ring:rgba(255,255,255,.16);--regular:rgba(251,246,234,.92);--spring:cubic-bezier(.32,.72,0,1)}
+*{box-sizing:border-box}
+html,body{margin:0;background:#E9E3D3;color:var(--ink);font:400 15px/1.45 var(--fs);overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* ── la barre d'outils de la maquette (hors appareil) ── */
+.tb{position:sticky;top:0;z-index:50;background:#14284B;color:#F6EFE0;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.tb h1{font:700 17px/1.2 var(--fw);margin:0 8px 0 0;letter-spacing:.02em}
+.seg{display:inline-flex;border:1.5px solid rgba(246,239,224,.35);border-radius:999px;padding:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;color:#F6EFE0;border-radius:999px;min-height:36px;padding:0 12px;font-weight:700;font-size:13px}
+.seg button[aria-pressed="true"]{background:#E8B059;color:#14284B}
+.tb .act{border:1.5px solid rgba(246,239,224,.45);background:none;color:#F6EFE0;border-radius:999px;min-height:36px;padding:0 12px;font-weight:700;font-size:13px}
+.tb .act[aria-pressed="true"]{background:#F6EFE0;color:#14284B}
+.tb select{min-height:36px;border-radius:999px;border:0;padding:0 10px;font-weight:700;font-size:13px}
+.notes{max-width:1500px;margin:10px auto 0;padding:0 16px;font-size:13px;color:#3d4659}
+.notes b{color:#14284B}
+.stage{display:flex;justify-content:center;padding:14px 16px 40px}
+.fit{position:relative}
+/* ── l'appareil ── */
+.dev{position:absolute;left:0;top:0;transform-origin:0 0;background:var(--paper);overflow:hidden;border-radius:44px;
+box-shadow:0 0 0 10px #111,0 0 0 12px #333,0 30px 60px rgba(0,0,0,.35);font:400 15px/1.45 var(--fs);color:var(--ink)}
+.dev[data-dev="ipad"]{border-radius:26px}.dev[data-dev="desk"]{border-radius:10px;box-shadow:0 0 0 2px #888,0 24px 50px rgba(0,0,0,.3)}
+.app{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--paper)}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;-webkit-overflow-scrolling:touch}
+/* la barre d'état iOS (heure blanche sur le navy) */
+.sbar{height:54px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 30px 6px 38px;color:#fff;font:600 16px/1 var(--fs);background:var(--navy)}
+.dev[data-dev="ipad"] .sbar{height:24px;padding:0 20px 3px;font-size:12px}
+/* ── l'en-tête navy du public, étoiles discrètes ── */
+.hd{position:relative;background:var(--navy);color:#F6EFE0;display:flex;align-items:center;gap:8px;padding:6px 12px 10px;flex:none;overflow:hidden}
+.stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.55}
+.brand{display:flex;align-items:center;gap:9px;margin-right:auto;padding-right:6px;min-width:0;position:relative}
+.dev[data-dev="phone"] .ct{display:none}
+.logo{width:36px;height:36px;border-radius:10px;background:#FBF6EA;display:grid;place-items:center;color:var(--navy);flex:none;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.logo svg.i{width:22px;height:22px}
+.brand b{font:800 21px/1 var(--fw);letter-spacing:.05em;white-space:nowrap}
+.brand small{font:500 12.5px/1.2 var(--fs);color:rgba(246,239,224,.75);border-left:1px solid rgba(246,239,224,.3);padding-left:10px;white-space:nowrap}
+.chips{display:flex;gap:2px;position:relative}
+.chip{position:relative;display:inline-flex;align-items:center;gap:2px;height:30px;padding:0 3px;white-space:nowrap;border:0;background:none;color:#F6EFE0;font:700 11.5px/1 var(--fs)}
+.chip svg.i{width:17px;height:17px}
+.chip i{position:absolute;right:1px;bottom:4px;width:7px;height:7px;border-radius:50%;background:#2EC4B6;box-shadow:0 0 0 1.5px var(--navy)}
+.chip i.warn{background:#E8B059}
+.hbtn{position:relative;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.10);color:#fff;display:grid;place-items:center;flex:none}
+.badge{position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#E63946;color:#fff;font:700 11.5px/18px var(--fs);text-align:center;padding:0 4px}
+/* l'avatar = le centre de contrôle ; son état se lit dessus */
+.av{position:relative;width:44px;height:44px;border-radius:50%;border:0;padding:3px;background:none;flex:none}
+.av span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:#E8B059;color:#14284B;font:800 16px/1 var(--fw)}
+.av.ring::before{content:"";position:absolute;inset:0;border-radius:50%;border:2.5px solid #E0533A}
+.av .anc{position:absolute;right:-2px;bottom:-2px;width:20px;height:20px;border-radius:50%;background:#1F6F8B;color:#fff;display:grid;place-items:center;box-shadow:0 0 0 2px var(--navy)}
+.av .anc svg.i{width:12px;height:12px}
+/* ── le contenu : le papier du public ── */
+.pg{padding:16px 16px 140px}
+.dev[data-dev="land"] .pg{padding:68px 96px 24px 76px}
+.dev[data-dev="ipad"] .pg,.dev[data-dev="desk"] .pg{padding:26px 34px 40px;max-width:1000px}
+.ttl{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.ttl .tile{width:40px;height:40px;border-radius:12px}
+.ttl h2{font:700 28px/1.1 var(--fw);margin:0;letter-spacing:.02em}
+.tile{display:grid;place-items:center;background:var(--c);color:#fff;flex:none}
+.views{display:inline-flex;gap:4px;padding:4px;border-radius:28px;border:1.5px solid var(--hair2);margin:0 0 14px;flex-wrap:wrap}
+.views button{border:0;background:none;border-radius:999px;min-height:40px;padding:0 16px;font:700 14px/1 var(--fs);display:inline-flex;align-items:center;gap:6px}
+.views button svg.i{width:17px;height:17px}
+.views button[aria-selected="true"]{background:var(--c-journal);color:#fff}
+.card{background:var(--card);border-radius:18px;box-shadow:0 1px 2px rgba(20,40,75,.07),0 16px 32px -18px rgba(20,40,75,.42);margin:0 0 16px;overflow:hidden}
+.card .ph{height:150px;background:linear-gradient(135deg,#8FC3D0,#E8D6B0 55%,#E39B6B)}
+.card .bd{padding:14px 16px 16px}
+.meta{font:700 12px/1.3 var(--fs);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.card h3{font:700 21px/1.2 var(--fw);margin:4px 0 6px}
+.card p{font:400 17px/1.6 var(--fw);margin:0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.dev[data-dev="ipad"] .grid,.dev[data-dev="desk"] .grid{grid-template-columns:repeat(5,1fr)}
+.grid div{aspect-ratio:1;border-radius:10px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;background:var(--card);border-radius:18px;padding:12px}
+.cal span{text-align:center;font:600 13px/34px var(--fs);border-radius:10px}
+.cal span.d{background:rgba(44,82,130,.12);color:var(--c-journal);font-weight:800}
+.cal span.h{color:var(--muted);font-size:12px}
+.mapbox{border-radius:18px;overflow:hidden;background:#D3E7EE;height:420px;position:relative}
+.dev[data-dev="land"] .mapbox{height:260px}
+.note{font:500 13px/1.4 var(--fs);color:var(--muted);margin:8px 2px}
+.list{background:var(--card);border-radius:18px;overflow:hidden}
+.list .r{display:flex;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid var(--hair)}
+.list .r:first-child{border-top:0}
+.list .r.on{background:rgba(192,80,58,.08)}
+.list .r b{display:block;font:700 15px/1.25 var(--fs)}
+.list .r small{display:block;font:400 13px/1.35 var(--fs);color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;background:#E63946;flex:none}
+.split{display:grid;grid-template-columns:330px 1fr;gap:18px}
+.split .det{background:var(--card);border-radius:18px;padding:18px;font:400 17px/1.6 var(--fw)}
+.ck{background:#0B0F14;color:#F4F7FA;border-radius:18px;padding:16px;min-height:430px}
+.ck .t{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.ck .t div{background:#121A23;border:1px solid #22303F;border-radius:12px;padding:10px;font:700 26px/1 var(--fs)}
+.ck .t div small{display:block;font:600 11.5px/1.4 var(--fs);color:#8A9BB0}
+.ck p{color:#8A9BB0;font-size:13px;margin:12px 0 0}
+.home-strip{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.home-strip div{flex:none;width:110px;height:110px;border-radius:14px}
+/* bandeau hors ligne (un seul emplacement, sous l'en-tête) */
+.ban{background:#F2E2BF;color:#2A2414;font:600 13px/1.3 var(--fs);padding:8px 14px;display:flex;align-items:center;gap:8px;flex:none}
+.ban svg.i{width:16px;height:16px}
+/* ── la capsule : verre fumé navy ── */
+.glass-s{background:var(--smoke);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 28px rgba(11,16,38,.34),0 1px 4px rgba(11,16,38,.18);outline:1px solid var(--smoke-ring);outline-offset:-1px;
+background-image:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 45%)}
+.glass-r{background:var(--regular);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 18px 40px rgba(11,16,38,.25);outline:1px solid rgba(255,255,255,.55);outline-offset:-1px}
+.bar{position:absolute;left:10px;right:10px;bottom:30px;border-radius:999px;display:flex;padding:6px 4px;gap:0;z-index:20;transition:opacity .22s var(--spring),transform .28s var(--spring)}
+.cell{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:none;color:rgba(255,255,255,.86);
+border-radius:26px;padding:5px 0 4px;min-height:54px;font:700 11.5px/1.1 var(--fs)}
+.cell .ti{width:40px;height:28px;border-radius:10px;display:grid;place-items:center;transition:background .2s}
+.cell .lb{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.01em}
+.cell.on{color:#fff}.cell.on .ti{background:var(--c)}
+.cell .badge{top:0;right:calc(50% - 26px)}
+/* iOS 26 : en descendant, la barre se réduit à l'onglet actif + ☰ ; la rangée de la page s'y loge */
+.mini{position:absolute;left:10px;right:10px;bottom:30px;display:flex;align-items:center;gap:8px;z-index:21;opacity:0;pointer-events:none;transform:translateY(14px);transition:opacity .22s var(--spring),transform .28s var(--spring)}
+.mini .rb{width:58px;height:58px;border-radius:50%;border:0;display:grid;place-items:center;color:#fff;flex:none}
+.mini .rb .ti{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--c)}
+.mini .mid{flex:1;min-width:0;display:flex;gap:8px;justify-content:center}
+.app.shrunk .bar{opacity:0;transform:translateY(14px);pointer-events:none}
+.app.shrunk .mini{opacity:1;transform:none;pointer-events:auto}
+.app.shrunk .dock{opacity:0;pointer-events:none}
+/* la rangée des boutons flottants d'une page (FabDock, V3.63) : ⛵ à gauche, 💬 à droite — le Cockpit seulement */
+.dock{position:absolute;left:12px;right:12px;bottom:106px;display:flex;justify-content:space-between;gap:8px;z-index:19;transition:opacity .2s}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #22303F;background:#121A23;color:#F4F7FA;font:700 13px/1 var(--fs);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pill svg.i{width:17px;height:17px}
+.pill.sail{border-color:#F5C518}.pill .ok{color:#F5C518}
+.home-ind{position:absolute;left:50%;bottom:8px;width:134px;height:5px;border-radius:3px;background:rgba(0,0,0,.55);transform:translateX(-50%);z-index:30}
+/* ── iPhone couché : capsule verticale à droite + îlot en haut à gauche ── */
+.notch{position:absolute;left:0;top:0;bottom:0;width:59px;background:linear-gradient(90deg,rgba(0,0,0,.08),rgba(0,0,0,0));pointer-events:none;z-index:5}
+.notch::after{content:"";position:absolute;left:14px;top:50%;width:30px;height:120px;margin-top:-60px;border-radius:16px;background:#000}
+.island{position:absolute;left:68px;top:10px;border-radius:999px;display:flex;align-items:center;gap:4px;padding:4px 6px 4px 5px;z-index:20}
+.island .logo{width:34px;height:34px}
+.rail{position:absolute;right:10px;top:10px;bottom:21px;width:66px;border-radius:999px;display:flex;flex-direction:column;justify-content:center;padding:6px;gap:2px;z-index:20}
+.rail .cell{min-height:48px;padding:0;flex:none}
+.rail .cell .ti{width:44px;height:38px;border-radius:14px}
+.rail .cell .lb{display:none}
+.dev[data-dev="land"] .dock{left:68px;right:96px;bottom:12px}
+/* ── iPad : en-tête + onglets EN HAUT, Menu = panneau à droite ── */
+.tabs-top{display:flex;align-items:center;gap:4px;padding:6px 14px;flex:none;position:relative;z-index:15;border-bottom:1px solid var(--hair)}
+.tabs-top .cell{flex:none;flex-direction:row;gap:8px;min-height:46px;padding:0 14px 0 6px;color:var(--ink);font-size:15px;border-radius:999px}
+.tabs-top .cell .ti{width:32px;height:32px;border-radius:9px;background:none;color:var(--c)}
+.tabs-top .cell.on{background:rgba(20,40,75,.07)}.tabs-top .cell.on .ti{background:var(--c);color:#fff}
+.tabs-top .cell .badge{position:static;margin-left:2px}
+.tabs-top .menu-b{margin-left:auto;background:var(--navy);color:#fff;padding:0 18px 0 12px}
+.tabs-top .menu-b .ti{color:#fff}
+.dev[data-dev="ipad"] .dock,.dev[data-dev="desk"] .dock{left:auto;right:24px;bottom:22px;width:auto}
+/* ── ordinateur : la barre latérale par groupes ── */
+.desk{display:flex;height:100%}
+.side{width:256px;flex:none;display:flex;flex-direction:column;background:var(--card);border-right:1px solid var(--hair);transition:width .2s}
+.side.col{width:76px}
+.side .top{position:relative;background:var(--navy);color:#F6EFE0;padding:14px 14px 12px;overflow:hidden}
+.side .top .brand b{font-size:23px}
+.side .top .chips{margin-top:10px}
+.side.col .brand b,.side.col .chips,.side.col .grp-h,.side.col .lnk span.t,.side.col .who,.side.col .creer-row{display:none}
+.side .nav{flex:1;overflow-y:auto;padding:8px}
+.lnk{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;border-radius:12px;min-height:42px;padding:0 8px;text-align:left;font:600 14.5px/1.2 var(--fs);color:var(--ink);position:relative}
+.lnk .tile{width:30px;height:30px;border-radius:9px}
+.lnk .tile svg.i{width:17px;height:17px}
+.lnk.on{background:rgba(20,40,75,.07);font-weight:800}
+.lnk .badge{position:static;margin-left:auto}
+.side.col .lnk{justify-content:center;padding:0}.side.col .lnk .badge{position:absolute;top:2px;right:6px}
+.grp-h{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;font:800 11.5px/1 var(--fs);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:14px 8px 6px}
+.side .foot{border-top:1px solid var(--hair);padding:10px;display:flex;align-items:center;gap:10px;position:relative}
+.side .foot .av span{background:#14284B;color:#E8B059}
+.who b{display:block;font:700 14px/1.2 var(--fs)}.who small{color:var(--muted);font-size:12.5px}
+.colbtn{margin-left:auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--hair2);background:none;display:grid;place-items:center}
+.side.col .foot{flex-direction:column}.side.col .colbtn{margin:0}
+.creer-row{display:flex;flex-wrap:wrap;gap:6px;padding:4px 8px 6px}
+/* ── le Menu : feuille du bas (téléphone) / panneau à droite (iPad, couché) ── */
+.scrim{position:absolute;inset:0;background:rgba(8,14,28,.45);z-index:40}
+.dev:not(.night) .sheet{--regular:rgba(251,246,234,.97)}
+.app.dark,.app.dark .scroll{background:#0B0F14}.app.dark .ck{padding:4px 0}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:93%;border-radius:26px 26px 0 0;z-index:41;display:flex;flex-direction:column;color:var(--ink)}
+.dev[data-dev="ipad"] .sheet,.dev[data-dev="land"] .sheet{left:auto;top:0;width:420px;max-height:none;border-radius:0}
+.dev[data-dev="land"] .sheet{width:400px;padding-right:0}
+.grab{width:40px;height:5px;border-radius:3px;background:rgba(29,43,68,.3);margin:8px auto 2px;flex:none}
+.sh-h{display:flex;align-items:center;gap:10px;padding:6px 18px 10px;border-bottom:2px solid var(--ink);flex:none}
+.sh-h h3{font:700 28px/1 var(--fw);margin:0 auto 0 0}
+.x{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--hair2);background:none;font:700 14px/1 var(--fs)}
+.x svg.i{width:18px;height:18px}
+.sh-b{overflow-y:auto;padding:4px 18px 26px}
+.sec{font:800 12px/1 var(--fs);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:12px 2px 4px;display:flex;align-items:center;gap:8px}
+.sec::after{content:"";flex:1;border-top:1px solid var(--hair)}
+.cr{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px 0 8px;border-radius:999px;border:1.5px solid var(--hair2);background:var(--card);font:700 14px/1 var(--fs);white-space:nowrap}
+.cr .tile{width:28px;height:28px;border-radius:50%;color:var(--navy)}.cr .tile svg.i{width:16px;height:16px}
+.crs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px}
+.row{display:flex;align-items:center;gap:13px;width:100%;min-height:50px;padding:4px 2px;border:0;border-top:1px solid var(--hair);background:none;text-align:left}
+.sec + .row{border-top:0}
+.row .tile{width:38px;height:38px;border-radius:11px}
+.row b{display:block;font:700 17px/1.2 var(--fw);letter-spacing:.01em}
+.row small{display:block;font:400 13px/1.3 var(--fs);color:var(--muted)}
+.row .chev{margin-left:auto;color:var(--muted)}
+.row .badge{position:static;margin-left:auto}
+.foot5{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:10px;margin-top:8px;border-top:2px solid var(--ink);font:600 14px/1.3 var(--fs)}
+.foot5 select{min-height:40px;border-radius:999px;border:1.5px solid var(--hair2);padding:0 10px;font:700 14px/1 var(--fs);background:var(--card);color:var(--ink)}
+.aaa{display:inline-flex;border:1.5px solid var(--hair2);border-radius:999px;padding:2px}
+.aaa span{min-width:40px;min-height:36px;display:grid;place-items:center;font-family:var(--fw);font-weight:700;border-radius:999px}
+.aaa span:first-child{background:var(--ink);color:var(--paper)}
+/* ── le centre de contrôle (l'avatar) ── */
+.cc{position:absolute;z-index:45;width:300px;border-radius:22px;padding:8px;color:var(--ink)}
+.cc .who2{display:flex;align-items:center;gap:10px;padding:8px 8px 10px;border-bottom:1px solid var(--hair)}
+.cc .who2 .av{width:40px;height:40px;padding:0}
+.cc .who2 b{display:block;font:700 15px/1.2 var(--fs)}.cc .who2 small{color:var(--muted)}
+.sw{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:0 8px;border:0;background:none;border-radius:12px;text-align:left;font:600 15px/1.2 var(--fs)}
+.sw small{display:block;font:400 12.5px/1.2 var(--fs);color:var(--muted)}
+.sw .k{margin-left:auto;width:46px;height:28px;border-radius:14px;background:rgba(29,43,68,.25);position:relative;flex:none;transition:background .2s}
+.sw .k::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .2s}
+.sw[aria-checked="true"] .k{background:#34C759}.sw[aria-checked="true"] .k::after{transform:translateX(18px)}
+.sw .val{margin-left:auto;font:700 13px/1 var(--fs);color:#0E7C7B}
+.out{width:100%;min-height:46px;border:0;background:none;color:#B3261E;font:700 15px/1 var(--fs);text-align:left;padding:0 8px;border-top:1px solid var(--hair);margin-top:4px}
+.dlg{position:absolute;z-index:60;left:50%;top:50%;width:300px;transform:translate(-50%,-50%);border-radius:22px;padding:18px;text-align:center}
+.dlg h4{font:700 20px/1.2 var(--fw);margin:0 0 8px}.dlg p{margin:0 0 14px;font-size:14px}
+.dlg .warn{background:#FCE8E4;color:#8E3322;border-radius:12px;padding:8px 10px;font-weight:600;font-size:13.5px}
+.dlg .bt{display:flex;gap:8px}.dlg .bt button{flex:1;min-height:46px;border-radius:999px;border:1.5px solid var(--hair2);background:var(--card);font-weight:700}
+.dlg .bt .red{background:#B3261E;border-color:#B3261E;color:#fff}
+/* ── ⛵ la voilure (Flavien, 26 nov.) : UNE feuille, depuis l'avatar ET la pastille ⛵ du Cockpit — la voilure PROPOSÉE
+   (estimée par le bord) à confirmer ou corriger, noter une voilure en un toucher, les moments à confirmer (SAILS-QUICK) ── */
+.sail-sheet .sh-h h3{display:flex;align-items:center;gap:8px;font-size:26px}
+.sq-prop{border:2px solid #E0B21A;border-radius:18px;padding:12px 14px;margin:10px 0 4px;background:var(--card)}
+.sq-prop h4{font:700 22px/1.2 var(--fw);margin:4px 0 2px}
+.sq-prop p{margin:0 0 10px;font-size:13.5px;color:var(--muted)}
+.sq-prop.ok{border-color:#0E7C7B}
+.sq-bt{display:flex;gap:8px;flex-wrap:wrap}
+.sq-bt button{min-height:46px;border-radius:999px;border:1.5px solid var(--hair2);background:var(--card);font:700 14.5px/1 var(--fs);padding:0 16px;color:var(--ink)}
+.sq-bt .ok{background:#0E7C7B;border-color:#0E7C7B;color:#fff}
+.sq-chips{display:flex;flex-wrap:wrap;gap:8px}
+.sq-chips button{min-height:44px;border-radius:999px;border:1.5px solid var(--hair2);background:var(--card);padding:0 14px;font:700 14px/1 var(--fs);color:var(--ink)}
+.sq-chips.fix button{border-color:#E0B21A}
+.sq-when{display:inline-flex;flex-wrap:wrap;border:1.5px solid var(--hair2);border-radius:999px;padding:2px}
+.sq-when button{min-height:36px;border:0;background:none;border-radius:999px;padding:0 12px;font:700 13px/1 var(--fs);color:var(--ink)}
+.sq-when button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.sq-rev{display:grid;gap:8px}
+.sq-rev .r{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:14px;padding:8px 10px;border:1px solid var(--hair)}
+.sq-rev .r>span{flex:1;min-width:0}
+.sq-rev b{display:block;font:700 14.5px/1.25 var(--fs)}.sq-rev small{display:block;color:var(--muted);font-size:12.5px}
+.sq-rev button{min-height:40px;min-width:44px;border-radius:999px;border:1.5px solid var(--hair2);background:none;font:700 13px/1 var(--fs);color:var(--ink);padding:0 10px}
+.sq-rev .r.done{opacity:.55}
+.sq-done{background:#E3F2EF;color:#0B5F5E;border-radius:12px;padding:8px 12px;font:700 13.5px/1.3 var(--fs);margin:8px 0 0}
+.sq-more{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;border:0;border-top:1px solid var(--hair);background:none;font:700 14.5px/1 var(--fs);color:var(--ink);padding:0 2px;margin-top:12px}
+.cc .sw.sq{background:rgba(224,178,26,.12)}
+.cc .sw.sq .dot{min-width:20px;height:20px;border-radius:10px;background:#E0B21A;color:#1D2B44;font:800 11.5px/20px var(--fs);text-align:center;margin-left:auto}
+.pill .q{color:#F5C518;font-weight:800}
+.dev.night .sq-prop{border-color:#7a2a1c}.dev.night .sq-bt .ok{background:#4a140c;border-color:#4a140c;color:#e07a5f}.dev.night .sq-done{background:#2a0906;color:#d06a52}
+/* ── Journal › Traversées (Flavien, 26 nov.) : « similaire au public » — la dernière traversée (les chiffres, les voiles, le mot
+   du bord), puis la liste ou le tableau des précédentes ; ni Bilan, ni Vitesse, ni Et si (l'analyse : Performance › Passages) ── */
+.trvnav{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font:700 13px/1 var(--fs);color:var(--muted)}
+.trvnav span{display:inline-flex;align-items:center;gap:6px}
+.trvnav button{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--hair2);background:var(--card);color:var(--ink);display:grid;place-items:center}
+.trvnav button:disabled{opacity:.35}
+.trv h3{margin-bottom:2px}
+.trv .mot{font:400 16px/1.55 var(--fw);margin:8px 0 10px}
+.trv .kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 10px}
+.trv .kv div{background:var(--paper);border-radius:12px;padding:7px 9px;min-width:0}
+.trv .kv b{display:block;font:750 18px/1.15 var(--fs);white-space:nowrap}.trv .kv small{display:block;font:500 11.5px/1.25 var(--fs);color:var(--muted)}
+.trv .bars{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:5px}
+.trv .bars li{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr) 38px;align-items:center;gap:8px;font:500 13px/1.2 var(--fs)}
+.trv .bars i{display:block;height:9px;border-radius:999px;background:var(--paper);overflow:hidden}.trv .bars i em{display:block;height:100%;background:#1F6F8B;border-radius:999px}
+.trv .bars b{text-align:right}
+.trvtot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 10px}
+.trvtot div{background:var(--card);border-radius:12px;padding:7px 8px;min-width:0}.trvtot b{display:block;font:750 17px/1.1 var(--fs)}.trvtot small{font:500 11px/1.2 var(--fs);color:var(--muted)}
+.trvrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--hair);border-radius:14px;padding:9px 12px;margin:0 0 6px;color:var(--ink)}
+.trvrow[aria-current="true"]{border-color:#1F6F8B}
+.trvrow span{flex:1;min-width:0}.trvrow b{display:block;font:700 15px/1.25 var(--fs)}.trvrow small{display:block;font:400 12.5px/1.3 var(--fs);color:var(--muted)}
+.trvtab{width:100%;border-collapse:collapse;font:500 12.5px/1.3 var(--fs);background:var(--card);border-radius:12px;overflow:hidden}
+.trvtab th,.trvtab td{padding:7px 6px;text-align:right;border-top:1px solid var(--hair)}.trvtab th:first-child,.trvtab td:first-child{text-align:left}
+.trvtab thead th{border-top:0;background:var(--paper);font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+.trvtab tr[aria-current="true"] td{background:rgba(31,111,139,.1)}
+/* ── la nuit rouge : tout passe au rouge-noir ── */
+.dev.night{--paper:#0c0201;--card:#170504;--ink:#d06a52;--muted:#8c4232;--hair:rgba(160,50,35,.25);--hair2:rgba(160,50,35,.45);--navy:#120302;
+--smoke:rgba(20,4,3,.86);--smoke-ring:rgba(160,50,35,.22);--regular:rgba(23,5,4,.96)}
+.dev.night .tile,.dev.night .cell.on .ti,.dev.night .mini .rb .ti,.dev.night .views button[aria-selected="true"],.dev.night .tabs-top .cell.on .ti{background:#4a140c!important;color:#e07a5f!important}
+.dev.night .tile{color:#d06a52!important}
+.dev.night .cell,.dev.night .hd,.dev.night .chip,.dev.night .hbtn,.dev.night .side .top,.dev.night .pill{color:#c0503a!important}
+.dev.night .logo,.dev.night .av span{background:#3a0f08;color:#d06a52}
+.dev.night .card .ph,.dev.night .grid div,.dev.night .home-strip div,.dev.night .mapbox{filter:grayscale(1) brightness(.35) sepia(1) hue-rotate(-30deg) saturate(3)}
+.dev.night .ck{background:#0c0201;color:#d06a52}.dev.night .ck .t div{background:#170504;border-color:#3a0f08}
+.dev.night .sbar{color:#c0503a}.dev.night .home-ind{background:#3a0f08}
+.dev.night .sw[aria-checked="true"] .k{background:#7a2414}.dev.night .chip i{background:#7a2414}
+.dev.night .ban{background:#2a0805;color:#d06a52}
+.dev.night .sw .k::after{background:#8c4232}.dev.night .badge,.dev.night .dot{background:#7a2414;color:#e0a090}
+.dev.night .av .anc{background:#4a140c;color:#d06a52;box-shadow:0 0 0 2px #120302}.dev.night .scrim{background:rgba(0,0,0,.55)}
+.dev.night .tabs-top .menu-b,.dev.night .side .foot .av span{background:#3a0f08}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ── v2 (25 nov.) : le contenu soigné, le Menu court, les sous-pages, la comparaison A | B ── */
+.sub{display:block;font:400 15px/1.45 var(--fs);color:var(--muted);margin:-6px 0 14px}
+.card .ph{height:auto;background:none;line-height:0}.card .ph svg{width:100%;height:auto;display:block}
+.cf{display:flex;gap:14px;align-items:center;margin-top:10px;font:600 13px/1 var(--fs);color:var(--muted)}
+.cf svg.i{width:16px;height:16px}.cf span{display:inline-flex;align-items:center;gap:5px}
+.chap{display:inline-block;font:700 11.5px/1 var(--fs);letter-spacing:.06em;text-transform:uppercase;color:#fff;background:var(--c);border-radius:999px;padding:5px 9px;margin-bottom:8px}
+.grid div{aspect-ratio:1;border-radius:10px;overflow:hidden;line-height:0}.grid div svg{width:100%;height:100%}
+.dev[data-dev="desk"] .card .ph svg,.dev[data-dev="ipad"] .card .ph svg{height:220px}
+.dev[data-dev="desk"] .fil,.dev[data-dev="ipad"] .fil{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.endnote{text-align:center;font:italic 400 15px/1.5 var(--fw);color:var(--muted);margin:18px 0 6px}
+.cal-h{display:flex;justify-content:space-between;align-items:center;margin:0 2px 8px}.cal-h b{font:700 20px/1 var(--fw)}
+.cal span.d{background:var(--cc,rgba(44,82,130,.14));color:#fff}.cal span.sel{outline:2.5px solid var(--ink);outline-offset:-2px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font:600 12.5px/1.2 var(--fs);color:var(--muted);margin:10px 2px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;background:var(--cc)}
+.empty{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:18px;padding:16px;margin-top:12px;border:1.5px dashed var(--hair2)}
+.empty b{display:block;font:700 17px/1.25 var(--fw)}.empty small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
+.nums div{background:#E8B059;color:#14284B;border-radius:16px;padding:12px 10px;text-align:center}
+.nums b{display:block;font:700 24px/1 var(--fw)}.nums small{font:700 11.5px/1.3 var(--fs);letter-spacing:.05em;text-transform:uppercase}
+.mot{border-left:3px solid var(--c-accueil);padding-left:12px}
+.ai{font:600 12px/1 var(--fs);color:var(--muted);margin-top:8px}
+.strip-h{display:flex;justify-content:space-between;align-items:baseline;margin:6px 2px 8px}.strip-h b{font:700 19px/1.2 var(--fw)}.strip-h a{font:700 13.5px/1 var(--fs);color:var(--c-journal);text-decoration:none}
+.home-strip div{overflow:hidden;line-height:0}.home-strip div svg{width:100%;height:100%}
+.ckstrip{display:flex;gap:10px;align-items:center;background:#0B0F14;color:#F4F7FA;border-radius:16px;padding:12px 14px;margin:14px 0}
+.ckstrip b{font:700 22px/1 var(--fs)}.ckstrip small{display:block;color:#8A9BB0;font:600 11.5px/1.3 var(--fs)}.ckstrip .go{margin-left:auto;color:#F5C518;font:700 13px/1 var(--fs)}
+.frame{border:2px dashed var(--hair2);border-radius:20px;padding:14px;background:var(--card)}
+.frame .fh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.frame .fh b{font:700 17px/1.2 var(--fw)}
+.frame a{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;background:var(--navy);color:#fff;font:700 14px/1 var(--fs);text-decoration:none;margin-top:10px}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pchips span{border:1.5px solid var(--hair2);border-radius:999px;padding:6px 11px;font:700 13px/1 var(--fs)}
+.mtabs{display:inline-flex;gap:4px;padding:4px;border-radius:28px;border:1.5px solid var(--hair2);margin:0 0 12px}
+.mtabs span{border-radius:999px;min-height:38px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;font:700 14px/1 var(--fs)}
+.mtabs span.on{background:var(--c-messages);color:#fff}.mtabs .badge{position:static}
+.ini{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 15px/1 var(--fw);flex:none;background:var(--c)}
+.list .r time{margin-left:auto;font:600 12px/1 var(--fs);color:var(--muted);align-self:flex-start;padding-top:4px}
+.bubble{background:rgba(192,80,58,.08);border-radius:16px 16px 16px 4px;padding:10px 12px;margin:10px 0;font:400 16px/1.5 var(--fw)}
+.bubble.me{background:rgba(20,40,75,.07);border-radius:16px 16px 4px 16px;margin-left:30px}
+.sk{background:linear-gradient(90deg,var(--hair) 0%,rgba(29,43,68,.05) 50%,var(--hair) 100%);background-size:200% 100%;animation:shim 1.1s linear infinite;border-radius:14px}
+@keyframes shim{from{background-position:200% 0}to{background-position:-200% 0}}
+.row .cnt{margin-left:auto;font:700 13px/1 var(--fs);color:var(--muted)}
+.back{display:inline-flex;align-items:center;gap:4px;min-height:44px;border:0;background:none;font:700 15px/1 var(--fs);color:var(--c-journal);padding:0 6px 0 0}
+.sh-h small{display:block;font:500 13px/1.2 var(--fs);color:var(--muted)}
+.cmp{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+.cmp figure{margin:0;text-align:center}.cmp figcaption{font:700 15px/1.3 var(--fw);margin:0 0 20px;color:#14284B}
+.cmp figcaption small{display:block;font:500 12.5px/1.3 var(--fs);color:#525D6F}
+.reco{display:inline-block;background:#E8B059;color:#14284B;font:800 11px/1 var(--fs);letter-spacing:.06em;border-radius:999px;padding:4px 8px;margin-left:6px;vertical-align:middle}
+.dev.night .nums div{background:#2a0805;color:#d06a52}.dev.night .ckstrip,.dev.night .ckstrip .go{background:#170504;color:#c0503a}
+.dev.night .ini,.dev.night .chap,.dev.night .mtabs span.on,.dev.night .frame a,.dev.night .cal span.d{background:#4a140c!important;color:#e07a5f!important}
+.dev.night .card .ph,.dev.night .grid div,.dev.night .home-strip div,.dev.night .ph svg{filter:grayscale(1) brightness(.4) sepia(1) hue-rotate(-35deg) saturate(3.2)}
+/* ── v3 (25 nov.) : trois modèles d'accès — les ports, la grille, chercher ── */
+.portbar{display:flex;gap:4px;padding:4px;border-radius:28px;border:1.5px solid var(--hair2);margin:0 0 14px;overflow-x:auto;max-width:100%}
+.portbar button{flex:none;border:0;background:none;border-radius:999px;min-height:40px;padding:0 14px;font:700 14px/1 var(--fs);display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.portbar button svg.i{width:17px;height:17px}.portbar button[aria-selected="true"]{background:var(--c);color:#fff}
+.inner{display:flex;gap:18px;border-bottom:1.5px solid var(--hair);margin:-4px 0 14px;overflow-x:auto}
+.inner span{flex:none;font:700 14px/1 var(--fs);padding:10px 0;color:var(--muted)}.inner span.on{color:var(--ink);box-shadow:inset 0 -3px 0 var(--c-polaires)}
+.prow .tile{width:38px;height:38px;border-radius:11px}
+.segs{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px 51px}
+.segs button{border:1.5px solid var(--hair2);background:var(--card);border-radius:999px;min-height:36px;padding:0 12px;font:700 13px/1 var(--fs)}
+.lgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;margin:4px 0 6px}
+.lt{display:flex;flex-direction:column;align-items:center;gap:5px;border:0;background:none;padding:2px;min-height:76px;font:700 12px/1.15 var(--fs);text-align:center;position:relative}
+.lt .tile{width:50px;height:50px;border-radius:14px}.lt .tile svg.i{width:24px;height:24px}
+.lt .badge{position:absolute;top:-4px;right:calc(50% - 32px)}
+.lt.folder .tile{background:linear-gradient(135deg,#525D6F,#14284B)}
+.srch{display:flex;align-items:center;gap:8px;min-height:46px;border-radius:14px;background:rgba(29,43,68,.07);padding:0 12px;margin:6px 0 4px}
+.srch input{flex:1;border:0;background:none;font:500 16px/1.2 var(--fs);color:var(--ink);min-width:0;outline:none}
+.srch svg.i{width:18px;height:18px;color:var(--muted)}
+.pins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}
+.pin{display:flex;align-items:center;gap:8px;border:1.5px solid var(--hair2);background:var(--card);border-radius:14px;min-height:48px;padding:0 8px;font:700 13px/1.15 var(--fs);text-align:left}
+.pin .tile{width:28px;height:28px;border-radius:8px}.pin .tile svg.i{width:16px;height:16px}
+.az{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;border:0;border-top:1px solid var(--hair);background:none;text-align:left;font:600 15px/1.2 var(--fs);padding:0 2px}
+.az .tile{width:28px;height:28px;border-radius:8px}.az .tile svg.i{width:16px;height:16px}.az small{margin-left:auto;color:var(--muted);font-size:12px}
+.edit{margin-left:auto;font:700 13px/1 var(--fs);color:var(--c-journal)}
+.cmp{display:flex;gap:22px;justify-content:center;flex-wrap:wrap}
+.reach{max-width:1180px;margin:22px auto 0;background:#FBF6EA;border-radius:18px;padding:16px;overflow-x:auto;box-shadow:0 8px 24px rgba(20,40,75,.12)}
+.reach h3{font:700 20px/1.2 var(--fw);margin:0 0 4px;color:#14284B}.reach p{margin:0 0 10px;font-size:13.5px;color:#525D6F}
+.reach table{border-collapse:collapse;width:100%;font:500 13px/1.3 var(--fs);color:#1D2B44}
+.reach th,.reach td{padding:6px 8px;border-top:1px solid rgba(29,43,68,.13);text-align:left;white-space:nowrap}
+.reach th{font-weight:800;background:rgba(20,40,75,.05)}.reach td.n{text-align:center}
+.reach .t1{color:#0E7C7B;font-weight:800}.reach .t3{color:#C0503A;font-weight:800}.reach .tk{color:#5E4687;font-weight:800}
+.reach tr.sum td{font-weight:800;background:rgba(232,176,89,.18)}
+.dev.night .lt.folder .tile,.dev.night .portbar button[aria-selected="true"]{background:#4a140c!important;color:#e07a5f!important}
+.dev.night .srch{background:#170504}.dev.night .pin,.dev.night .segs button{background:#170504}
+/* ── v4 (25 nov.) : la grille retenue, 🔍 dans l'en-tête, les captures d'aujourd'hui, la correspondance ── */
+.tw{display:inline-flex;gap:4px;padding:3px;border-radius:999px;border:1.5px solid var(--hair2);margin:0 0 10px}
+.tw button{border:0;background:none;border-radius:999px;min-height:36px;padding:0 14px;font:700 13.5px/1 var(--fs);color:var(--ink)}
+.tw button[aria-selected="true"]{background:var(--ink);color:var(--paper)}
+.snaplab{font:700 12px/1.35 var(--fs);letter-spacing:.03em;color:var(--muted);margin:2px 2px 6px}
+.snapbox{position:relative;border-radius:18px;overflow:hidden;border:1.5px solid var(--hair2);background:#F4F1DE;aspect-ratio:393/690;box-shadow:0 10px 26px -14px rgba(20,40,75,.45)}
+.snapbox img{display:block;width:100%;margin-top:-16.5%}
+.snapbox.desk{aspect-ratio:1280/800}.snapbox.desk img{margin-top:0}
+.snapbox.none{aspect-ratio:auto;display:flex;flex-direction:column;gap:6px;padding:22px;border-style:dashed;text-align:center;font:500 14px/1.4 var(--fs);color:var(--muted)}
+.snapbox.none b{color:var(--ink);font:700 16px/1.3 var(--fw)}
+.dev[data-dev="desk"] .snapbox:not(.desk),.dev[data-dev="ipad"] .snapbox:not(.desk){max-width:393px}
+.dev.night .snapbox img{filter:grayscale(1) brightness(.45) sepia(1) hue-rotate(-35deg) saturate(3)}
+.app.menuopen .bar,.app.menuopen .rail,.app.menuopen .tabs-top{z-index:46}
+.cell.close .ti{background:#525D6F!important;color:#fff}
+.grid-sheet{left:8px!important;right:8px!important;bottom:100px!important;border-radius:26px!important;max-height:calc(100% - 150px)!important}
+.grid-sheet .sh-b{padding:8px 16px 14px}
+.dev.se .grid-sheet{bottom:84px!important;max-height:calc(100% - 100px)!important}
+.dev[data-dev="land"] .grid-sheet{left:auto!important;right:88px!important;top:10px!important;bottom:10px!important;width:640px;max-height:none!important}
+.dev[data-dev="land"] .grid-sheet .sh-b{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;align-content:start}
+.dev[data-dev="land"] .grid-sheet .foot5{grid-column:1/-1}
+.dev[data-dev="land"] .lt{min-height:62px;font-size:11.5px}.dev[data-dev="land"] .lt .tile{width:42px;height:42px}
+.dev[data-dev="ipad"] .grid-sheet{top:150px!important;bottom:auto!important;left:auto!important;right:14px!important;width:440px;max-height:calc(100% - 170px)!important}
+.dev[data-dev="ipad"] .scrim{top:146px}
+.search-sheet{top:0;bottom:auto!important;border-radius:0 0 26px 26px!important;max-height:80%!important;padding-top:50px}
+.dev.se .search-sheet{padding-top:18px}
+.search-sheet .srch{margin:8px 14px}.search-sheet .x{min-height:36px;padding:0 10px;border:0;background:none;color:var(--c-journal)}
+.dev[data-dev="land"] .search-sheet,.dev[data-dev="ipad"] .search-sheet,.dev[data-dev="desk"] .search-sheet{left:auto!important;right:14px!important;top:10px!important;width:440px;border-radius:22px!important;padding-top:4px}
+.dev.se .sbar{height:22px;padding:0 16px 3px;font-size:13px}.dev.se .bar,.dev.se .mini{bottom:10px}.dev.se .dock{bottom:84px}
+.reach td small{color:#525D6F}.reach th[colspan]{background:#14284B;color:#F6EFE0}
+/* v5 — la feuille de la grille MONTE du bas et CONTIENT la barre (téléphone) ; glisse depuis la capsule (couché) ou la droite (iPad) */
+.dev[data-dev="phone"] .grid-sheet{left:6px!important;right:6px!important;bottom:22px!important;border-radius:34px!important;max-height:calc(100% - 64px)!important;padding-bottom:80px}
+.dev.se .grid-sheet{bottom:4px!important;padding-bottom:72px;max-height:calc(100% - 26px)!important}
+.dev[data-dev="phone"] .grid-sheet .sh-b{padding:10px 16px 6px}
+.dev[data-dev="phone"] .foot5{border-top:1px solid var(--hair);padding-top:8px;margin-top:4px;gap:8px}.dev[data-dev="phone"] .foot5 label{display:flex;align-items:center;gap:6px}
+.dev[data-dev="phone"] .foot5 select{min-height:34px;font-size:13px;padding:0 6px}
+.dev.se .lgrid{gap:6px 4px}.dev.se .lt{min-height:64px}.dev.se .lt .tile{width:44px;height:44px}.dev.se .sec{margin:8px 2px 2px}
+@keyframes gsUp{from{transform:translateY(calc(100% - 92px));opacity:.15}to{transform:none;opacity:1}}
+@keyframes gsDown{from{transform:none;opacity:1}to{transform:translateY(calc(100% - 92px));opacity:0}}
+@keyframes gsSide{from{transform:translateX(104%);opacity:.3}to{transform:none;opacity:1}}
+@keyframes gsSideOut{from{transform:none;opacity:1}to{transform:translateX(104%);opacity:0}}
+@keyframes scrimIn{from{opacity:0}}@keyframes scrimOut{to{opacity:0}}
+.grid-sheet.opening{animation:gsUp .3s cubic-bezier(.32,.72,0,1) both}.grid-sheet.closing{animation:gsDown .26s cubic-bezier(.32,.72,0,1) both}
+.dev[data-dev="land"] .grid-sheet.opening,.dev[data-dev="ipad"] .grid-sheet.opening{animation-name:gsSide}
+.dev[data-dev="land"] .grid-sheet.closing,.dev[data-dev="ipad"] .grid-sheet.closing{animation-name:gsSideOut}
+.scrim.opening{animation:scrimIn .3s ease both}.scrim.closing{animation:scrimOut .26s ease both}
+.ctas{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.cta{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--hair2);background:var(--card);font:700 14px/1 var(--fs);color:var(--ink)}
+.cta.p{background:var(--c-messages);border-color:var(--c-messages);color:#fff}.cta svg.i{width:17px;height:17px}
+@media (prefers-reduced-motion: reduce){.grid-sheet.opening,.grid-sheet.closing,.scrim.opening,.scrim.closing{animation:none!important}}
+</style>
+</head>
+<body data-design="d12">
+<div class="tb" role="toolbar" aria-label="Réglages de la maquette">
+  <h1>wang'ap — l'app, la grille</h1>
+  <div class="seg" id="s-dev"><button data-v="phone">iPhone</button><button data-v="se">iPhone SE</button><button data-v="land">Couché</button><button data-v="ipad">iPad</button><button data-v="desk">Ordinateur</button></div>
+  <div class="seg" id="s-role"><button data-v="skipper">Skipper</button><button data-v="family">Famille</button><button data-v="live">Famille 📡</button></div>
+  <div class="seg" id="s-night"><button data-v="0">Jour</button><button data-v="1">Nuit rouge</button></div>
+  <button class="act" id="b-menu" aria-pressed="false">☰ La grille</button>
+  <button class="act" id="b-srch" aria-pressed="false">🔍 Chercher</button>
+  <button class="act" id="b-av" aria-pressed="false">Avatar</button>
+  <button class="act" id="b-shrink" aria-pressed="false">Défilement ↓</button>
+  <button class="act" id="b-off" aria-pressed="false">📴 Hors ligne</button>
+  <button class="act" id="b-corr" aria-pressed="false">Correspondance</button>
+</div>
+<div class="notes" id="notes"></div>
+<div class="stage" id="stage"></div>
+<script id="icons">/* Lucide (licence ISC) — les icônes de l'app et de la page publique */
+var ICONS={"wifi":"<path d=\"M12 20h.01\"/><path d=\"M2 8.82a15 15 0 0 1 20 0\"/><path d=\"M5 12.859a10 10 0 0 1 14 0\"/><path d=\"M8.5 16.429a5 5 0 0 1 7 0\"/>","sailboat":"<path d=\"M10 2v15\"/><path d=\"M7 22a4 4 0 0 1-4-4 1 1 0 0 1 1-1h16a1 1 0 0 1 1 1 4 4 0 0 1-4 4z\"/><path d=\"M9.159 2.46a1 1 0 0 1 1.521-.193l9.977 8.98A1 1 0 0 1 20 13H4a1 1 0 0 1-.824-1.567z\"/>","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","refresh-cw":"<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/>","anchor":"<path d=\"M12 6v16\"/><path d=\"m19 13 2-1a9 9 0 0 1-18 0l2 1\"/><path d=\"M9 11h6\"/><circle cx=\"12\" cy=\"4\" r=\"2\"/>","search":"<path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/>","mail":"<path d=\"m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7\"/><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/>","cloud-off":"<path d=\"M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057\"/><path d=\"M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78\"/><path d=\"m2 2 20 20\"/>","heart":"<path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\"/>","message-circle":"<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"/>","chevron-left":"<path d=\"m15 18-6-6 6-6\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","trending-up":"<path d=\"M16 7h6v6\"/><path d=\"m22 7-8.5 8.5-5-5L2 17\"/>","notebook-pen":"<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\"/><path d=\"M2 6h4\"/><path d=\"M2 10h4\"/><path d=\"M2 14h4\"/><path d=\"M2 18h4\"/><path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\"/>","pen-line":"<path d=\"M13 21h8\"/><path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/>","file-text":"<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","menu":"<path d=\"M4 5h16\"/><path d=\"M4 12h16\"/><path d=\"M4 19h16\"/>","house":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","book-open":"<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>","images":"<path d=\"m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16\"/><path d=\"M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2\"/><circle cx=\"13\" cy=\"7\" r=\"1\" fill=\"currentColor\"/><rect x=\"8\" y=\"2\" width=\"14\" height=\"14\" rx=\"2\"/>","calendar-days":"<path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"M8 14h.01\"/><path d=\"M12 14h.01\"/><path d=\"M16 14h.01\"/><path d=\"M8 18h.01\"/><path d=\"M12 18h.01\"/><path d=\"M16 18h.01\"/>","route":"<circle cx=\"6\" cy=\"19\" r=\"3\"/><path d=\"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15\"/><circle cx=\"18\" cy=\"5\" r=\"3\"/>","map":"<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/><path d=\"M15 5.764v15\"/><path d=\"M9 3.236v15\"/>","play":"<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/>","chart-column":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"M18 17V9\"/><path d=\"M13 17V5\"/><path d=\"M8 17v-3\"/>","compass":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z\"/>","gauge":"<path d=\"m12 14 4-4\"/><path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/>","wrench":"<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z\"/>","sparkles":"<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\"/><path d=\"M20 2v4\"/><path d=\"M22 4h-4\"/><circle cx=\"4\" cy=\"20\" r=\"2\"/>","newspaper":"<path d=\"M15 18h-5\"/><path d=\"M18 14h-8\"/><path d=\"M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2\"/><rect width=\"8\" height=\"4\" x=\"10\" y=\"6\" rx=\"1\"/>","globe":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>","settings":"<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","circle-question-mark":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/>","shield-check":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path d=\"m9 12 2 2 4-4\"/>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/>","key-round":"<path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\"/><circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>","bell":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>","hard-drive":"<path d=\"M10 16h.01\"/><path d=\"M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/><path d=\"M21.946 12.013H2.054\"/><path d=\"M6 16h.01\"/>","trash-2":"<path d=\"M10 11v6\"/><path d=\"M14 11v6\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M3 6h18\"/><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/>","activity":"<path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\"/>","camera":"<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>","clapperboard":"<path d=\"m12.296 3.464 3.02 3.956\"/><path d=\"M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z\"/><path d=\"M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/><path d=\"m6.18 5.276 3.1 3.899\"/>","book":"<path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/>","view":"<path d=\"M21 17v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2\"/><path d=\"M21 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/><path d=\"M18.944 12.33a1 1 0 0 0 0-.66 7.5 7.5 0 0 0-13.888 0 1 1 0 0 0 0 .66 7.5 7.5 0 0 0 13.888 0\"/>","album":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><polyline points=\"11 3 11 11 14 8 17 11 17 3\"/>","chevron-down":"<path d=\"m6 9 6 6 6-6\"/>","chevrons-left":"<path d=\"m11 17-5-5 5-5\"/><path d=\"m18 17-5-5 5-5\"/>","chevrons-right":"<path d=\"m6 17 5-5-5-5\"/><path d=\"m13 17 5-5-5-5\"/>","radio-tower":"<path d=\"M4.9 16.1C1 12.2 1 5.8 4.9 1.9\"/><path d=\"M7.8 4.7a6.14 6.14 0 0 0-.8 7.5\"/><circle cx=\"12\" cy=\"9\" r=\"2\"/><path d=\"M16.2 4.8c2 2 2.26 5.11.8 7.47\"/><path d=\"M19.1 1.9a9.96 9.96 0 0 1 0 14.1\"/><path d=\"M9.5 18h5\"/><path d=\"m8 22 4-11 4 11\"/>","moon":"<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\"/>","log-out":"<path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/>"};</script>
+<script>
+(function () {
+'use strict';
+var I = function (n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || '') + '</svg>'; };
+var SNAPDIR = 'snaps/d12/';
+var SIZES = { phone: [393, 852], se: [375, 667], land: [852, 393], ipad: [1180, 820], desk: [1440, 900] };
+var S = { dev: 'phone', role: 'skipper', night: false, page: 'journal', menu: false, folder: false, av: false, confirm: false, search: false, q: '',
+  shrunk: false, offline: false, auLarge: true, flux: true, side: false, groups: {}, loading: false, day: 14, corr: false, view: 'capture',
+  slots: { skipper: ['routage', 'messages'], family: ['carte', 'cockpit'] },
+  sail: false, sailOk: false, sailCur: null, sailWhen: 'now', sailFix: null, sailDone: '', rev: {}, trv: 0, trvMode: 'list' };
+try { var qs = new URLSearchParams(location.search); ['dev', 'role', 'page', 'view'].forEach(function (k) { if (qs.get(k)) S[k] = qs.get(k); });
+  S.night = qs.get('night') === '1'; S.menu = qs.get('menu') === '1'; S.folder = qs.get('folder') === '1'; if (S.folder) S.menu = true;
+  S.sail = qs.get('sail') || false; S.av = qs.get('av') === '1'; S.shrunk = qs.get('shrink') === '1'; S.offline = qs.get('off') === '1'; S.search = qs.get('search') === '1'; S.q = qs.get('q') || ''; S.corr = qs.get('corr') === '1'; } catch (e) { /* sans paramètres */ }
+var isPhone = function () { return S.dev === 'phone' || S.dev === 'se'; };
+
+// ── l'inventaire (rôles : s skipper · f famille · l famille 📡) ──
+var D = {
+  accueil: { l: 'Accueil', i: 'house', c: 'accueil', d: 'Le mot du bord, le dernier récit, le bateau', r: 'f' },
+  journal: { l: 'Journal', i: 'book-open', c: 'journal', d: 'Le récit, jour après jour', r: 'sf' },
+  galerie: { l: 'Galerie', i: 'images', c: 'galerie', d: 'Photos et vidéos', r: 'sf' },
+  agenda: { l: 'Agenda', i: 'calendar-days', c: 'agenda', d: 'Le voyage jour par jour', r: 'sf' },
+  traversees: { l: 'Traversées', i: 'route', c: 'carte', d: 'La dernière traversée, puis toutes', r: 'sf' },
+  carte: { l: 'Carte', i: 'map', c: 'carte', d: 'La trace, les étapes, la météo', r: 'sf' },
+  rejouer: { l: 'Rejouer', i: 'play', c: 'carte', d: 'Le voyage animé sur la carte', r: 'sf' },
+  chiffres: { l: 'En chiffres', i: 'chart-column', c: 'journal', d: 'Milles, vitesses, jours, publications', r: 'sf' },
+  routage: { l: 'Routage', i: 'compass', c: 'routage', d: 'Le conseiller de route', r: 'sl' },
+  cockpit: { l: 'Cockpit', i: 'gauge', c: 'cockpit', d: 'Les instruments en direct', r: 'sf' },
+  performance: { l: 'Performance', i: 'trending-up', c: 'polaires', d: 'Polaire, passages, calibration', r: 'sl' },
+  voilure: { l: 'Voilure', i: 'sailboat', c: 'cockpit', d: 'Confirmer ou noter la voilure', r: 's' },
+  carre: { l: 'Le carré', i: 'message-circle', c: 'cockpit', d: 'La discussion avec les voileux', r: 'sl' },
+  tech: { l: 'Tech', i: 'wrench', c: 'tech', d: 'Entretien et tâches', r: 's' },
+  renard: { l: 'Le Renard', i: 'sparkles', c: 'renard', d: 'Poser une question au bord', r: 's' },
+  messages: { l: 'Messages', i: 'mail', c: 'messages', d: 'Vos échanges avec le bord', r: 'sf', badge: 3 },
+  livreor: { l: 'Livre d’or', i: 'notebook-pen', c: 'messages', d: 'Les mots des équipiers', r: 'sf' },
+  lettres: { l: 'Lettres', i: 'newspaper', c: 'messages', d: 'Les lettres envoyées · ✎ Nouvelle lettre · Brouillons', r: 'sf' },
+  visiteur: { l: 'Voir en visiteur', i: 'globe', c: 'reglages', d: 'La page publique, comme un visiteur', r: 'sf' },
+  reglages: { l: 'Réglages', i: 'settings', c: 'reglages', d: 'Le bateau, l’appareil, le compte', r: 'sf' },
+  aide: { l: 'Aide', i: 'circle-question-mark', c: 'tech', d: 'Démarrage, guides, questions', r: 'sf' },
+  admin: { l: 'Administration', i: 'shield-check', c: 'reglages', d: 'Voileux, accès, sauvegardes…', r: 's', badge: 2, folder: true },
+  voileux: { l: 'Coin des voileux', i: 'users', c: 'reglages', d: 'Les liens et les demandes', r: 's', badge: 2, adm: true },
+  acces: { l: 'Accès & abonnements', i: 'key-round', c: 'reglages', d: 'Qui voit quoi', r: 's', adm: true },
+  notifs: { l: 'Notifications', i: 'bell', c: 'reglages', d: 'Qui reçoit, comment', r: 's', adm: true },
+  sauvegardes: { l: 'Sauvegardes & archive', i: 'hard-drive', c: 'reglages', d: 'Copies, originaux, archive', r: 's', adm: true },
+  corbeille: { l: 'Corbeille', i: 'trash-2', c: 'reglages', d: 'Les médias supprimés', r: 's', adm: true },
+  activite: { l: 'Activité', i: 'activity', c: 'reglages', d: 'Qui lit, depuis quel appareil', r: 's', adm: true },
+  renardDocs: { l: 'Lectures du Renard', i: 'file-text', c: 'renard', d: 'Sa base de connaissances — depuis la page du Renard', r: 's' },
+  recit: { l: 'Récit', i: 'pen-line', c: 'creer', d: 'Écrire une entrée du journal', r: 's', cr: true },
+  photos: { l: 'Médias', i: 'camera', c: 'creer', d: 'Déposer des photos et vidéos', r: 's', cr: true },
+  film: { l: 'Sillage', i: 'clapperboard', c: 'creer', d: 'Composer un récit animé', r: 's', cr: true },
+  album: { l: 'Album papier', i: 'book', c: 'creer', d: 'Mettre en page le livre imprimé', r: 's', cr: true }
+};
+var ADM = Object.keys(D).filter(function (k) { return D[k].adm; });
+var isSk = function () { return S.role === 'skipper'; };
+var isLive = function () { return S.role === 'live'; };
+var rk = function () { return isSk() ? 's' : isLive() ? 'l' : 'f'; };
+var can = function (k) { var r = D[k].r; return r.indexOf(rk()) >= 0 || (rk() === 'l' && r.indexOf('f') >= 0); };
+var slotKey = function () { return isSk() ? 'skipper' : 'family'; };
+function tabs() { return (isSk() ? ['journal', 'carte', 'cockpit'] : ['accueil', 'journal', 'galerie']).concat(S.slots[slotKey()]); }
+function slotChoices() { return (isSk() ? ['routage', 'messages', 'performance', 'renard', 'tech', 'galerie', 'agenda', 'traversees'] : ['carte', 'cockpit', 'messages', 'agenda', 'traversees', 'rejouer', 'routage', 'performance']).filter(can); }
+// LA GRILLE (Flavien, 25 nov.) : quatre sections, FIXES ; une case de la barre n'y est jamais répétée.
+function grid() {
+  // Quatre rangées de quatre au plus (une page d'iPhone, SE compris). Voilure n'a plus de tuile : UNE feuille « ⛵ Voilure »,
+  // depuis la pastille ⛵ du Cockpit ET le raccourci de l'avatar (Flavien, 26 nov.) — 2 touchers de partout ; 🔍 « voil » aussi.
+  var t = tabs(), keep = function (a) { return a.filter(function (k) { return can(k) && t.indexOf(k) < 0; }); };
+  return [['Raconter', isSk() ? ['recit', 'photos', 'film', 'album'] : []],
+    ['Le voyage', keep(['messages', 'traversees', 'rejouer', 'livreor', 'lettres'].concat(isSk() ? [] : ['chiffres']))],
+    ['Le bord', keep(['carte', 'cockpit', 'routage', 'performance', 'tech', 'renard'].concat(isSk() ? ['chiffres'] : []))],
+    ['Gérer', keep(['visiteur', 'admin', 'reglages', 'aide'])]].filter(function (x) { return x[1].length; });
+}
+// La recherche de l'en-tête : pages, réglages, actions.
+var SETTINGS = [['Navigation & position', 's'], ['Visibilité publique', 's'], ['Synchronisation', 'sf'], ['Trace : visualisation et maintenance', 's'], ['Langue', 'sf'], ['Apparence (thèmes, taille du texte)', 'sf'],
+  ['Cases 4 et 5', 'sf'], ['Chapitres', 's'], ['Étapes', 's'], ['Maintenance technique', 'sf'], ['Notifications de cet appareil', 'sf'], ['AIS — suivi en direct', 's'], ['Profil (nom, photo)', 'sf']];
+var ACTIONS = [['Noter la voilure', 'sailboat', 's', 'sail'], ['Au large', 'anchor', 'sf'], ['Flux voileux', 'radio-tower', 's'], ['Mode nuit', 'moon', 'sf'], ['Synchro', 'refresh-cw', 'sf'], ['Se déconnecter', 'log-out', 'sf']];
+// Les captures de la page d'AUJOURD'HUI (l'app réelle, une base factice) — null : pas de capture (dit pourquoi).
+var SNAP = { journal: 'tab-journal', galerie: 'tab-galerie', agenda: 'view-agenda', carte: 'tab-carte', cockpit: 'tab-cockpit', routage: 'tab-routage', messages: 'tab-messages', accueil: 'tab-accueil',
+  performance: ['grid-performance', 'aujourd’hui : « Polaires »'], voilure: 'grid-voilure', tech: 'grid-tech', renard: 'grid-renard', rejouer: 'grid-rejouer', livreor: 'grid-livreor',
+  lettres: ['grid-lettres', 'aujourd’hui : le hub « Newsletter » (skipper) — « Nouvelle newsletter », « Mes brouillons », l’archive'], chiffres: ['stats', 'aujourd’hui : « Statistiques »'], reglages: 'grid-reglages', aide: 'grid-aide',
+  voileux: 'grid-admin', notifs: 'admin-notifs', sauvegardes: 'admin-sauvegardes', corbeille: 'admin-corbeille', activite: 'admin-activite', renardDocs: 'admin-renard',
+  recit: ['raconter-recit', 'aujourd’hui : ✎ › Nouveau post'], photos: ['raconter-photos', 'aujourd’hui : ✎ › Médias'], film: ['raconter-film', 'aujourd’hui : ✎ › Sillage'], album: ['raconter-album', 'aujourd’hui : ✎ › Un livre'],
+  traversees: null, visiteur: null, acces: null, carre: null };
+var NOSNAP = { traversees: 'Nouvelle vue du Journal — elle n’existe pas encore aujourd’hui.', visiteur: 'La page publique — pas de capture : son texte et sa photo sont réels.', acces: 'Aujourd’hui une section de Réglages (Accès & abonnements).', carre: 'Aujourd’hui : la fenêtre « 💬 Le carré » du Cockpit.' };
+var MOCK = ['journal', 'galerie', 'agenda', 'traversees', 'carte', 'accueil', 'messages', 'cockpit', 'performance', 'lettres'];
+
+var tile = function (k, cls) { return '<span class="tile ' + (cls || '') + '" style="--c:var(--c-' + D[k].c + ')">' + I(D[k].i) + '</span>'; };
+var badgeOf = function (k) { var d = D[k]; if (!d.badge || ((k === 'admin' || k === 'voileux') && !isSk())) return ''; return '<span class="badge">' + d.badge + '</span>'; };
+var who = function () { return isSk() ? ['L', 'Lou (démo)', 'Skipper'] : ['M', 'Marie (démo)', isLive() ? 'Famille · liste 📡' : 'Famille']; };
+
+// ── les illustrations (SVG dessinés ici, aucune photo) ──
+var PAL = { aube: ['#F4C7A1', '#A9D3DE', '#2B7A90', '#FBE3B0'], jour: ['#CFEAF0', '#86C8D8', '#1F6F8B', '#FFF2C4'], soir: ['#E9A27B', '#7B5A8C', '#264F6E', '#FFD9A0'],
+  nuit: ['#0D1830', '#24406E', '#0E2A36', '#F3EBDA'], lagon: ['#D6F1F1', '#8ED6D6', '#2BA3A3', '#FFF6D8'], cuisine: ['#F6E2C4', '#E9B98A', '#8C5A3A', '#FFF1D6'] };
+var KIND = { grain: 'nuit', dauphins: 'aube', pain: 'cuisine', mouillage: 'lagon', etoiles: 'nuit', quart: 'soir', large: 'jour' };
+function boat(x, y, s, h) { h = h || '#14284B'; return '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ')"><path d="M-34 6h68l-8 8h-52z" fill="' + h + '"/><rect x="-14" y="-1" width="26" height="8" rx="2" fill="' + h + '"/><line x1="0" y1="0" x2="0" y2="-60" stroke="' + h + '" stroke-width="2"/><path d="M2-58V-3h30z" fill="#FBF6EA"/><path d="M-2-52V-5h-26z" fill="#F6EBDA"/></g>'; }
+function scene(k, seed) {
+  seed = seed || 0; var p = PAL[KIND[k] || 'jour'], id = 'sky-' + (KIND[k] || 'jour');
+  var s = '<svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + p[0] + '"/><stop offset="1" stop-color="' + p[1] + '"/></linearGradient></defs><rect width="320" height="180" fill="url(#' + id + ')"/>';
+  var sx = 40 + (seed * 53) % 240;
+  if (KIND[k] === 'nuit') { for (var i = 0; i < 26; i++) s += '<circle cx="' + ((i * 47 + seed * 13) % 320) + '" cy="' + ((i * 29) % 100 + 4) + '" r="' + (i % 4 ? 0.9 : 1.6) + '" fill="#F3EBDA" opacity=".85"/>'; s += '<circle cx="' + sx + '" cy="40" r="13" fill="' + p[3] + '"/>'; }
+  else if (k !== 'pain') s += '<circle cx="' + sx + '" cy="' + (k === 'quart' ? 92 : 50) + '" r="' + (k === 'quart' ? 26 : 18) + '" fill="' + p[3] + '" opacity=".95"/>';
+  if (k === 'pain') return s + '<rect y="118" width="320" height="62" fill="#8C5A3A"/><rect y="118" width="320" height="6" fill="#A8734F"/><ellipse cx="' + (150 + seed % 40) + '" cy="112" rx="70" ry="30" fill="#D9962B"/><path d="M110 104q14-14 28 0M140 100q14-14 28 0M170 104q14-14 28 0" stroke="#F6E2C4" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="262" cy="70" r="16" fill="#FFF1D6" opacity=".8"/></svg>';
+  if (k === 'mouillage') s += '<path d="M150 116Q215 62 300 116Z" fill="#4F7A3F"/><path d="M236 92q3-30 10-44" stroke="#5A3D22" stroke-width="3" fill="none"/><path d="M246 48q-22-2-30 10M246 48q22-4 30 8M246 48q-8-16-26-16M246 48q10-16 28-12" stroke="#2F6B3A" stroke-width="5" fill="none" stroke-linecap="round"/>';
+  s += '<rect y="112" width="320" height="68" fill="' + p[2] + '"/>';
+  for (var w = 0; w < 3; w++) s += '<path d="M0 ' + (124 + w * 16) + ' q20-5 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0" stroke="rgba(255,255,255,' + (0.35 - w * 0.08) + ')" stroke-width="2" fill="none"/>';
+  if (k === 'grain') for (var r = 0; r < 22; r++) s += '<line x1="' + (r * 15) + '" y1="0" x2="' + (r * 15 - 30) + '" y2="112" stroke="rgba(220,230,255,.28)" stroke-width="1.5"/>';
+  if (k === 'dauphins') s += '<path d="M78 134q16-22 34 0M128 128q14-18 30 0" stroke="#14284B" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M94 120l5-9 4 9zM142 116l4-8 4 8z" fill="#14284B"/>';
+  if (k !== 'dauphins' || seed % 2) s += boat(k === 'mouillage' ? 120 : 70 + (seed * 37) % 180, 106, k === 'large' ? 1.15 : 0.95, KIND[k] === 'nuit' ? '#C9D3E3' : '');
+  return s + '</svg>';
+}
+
+
+// ── l'en-tête : les pastilles, 🔍 la recherche, (✉️ famille), l'avatar ──
+function stars(n) { var s = ''; for (var i = 0; i < n; i++) s += '<circle cx="' + ((i * 97) % 100) + '%" cy="' + ((i * 41) % 90 + 5) + '%" r="' + (i % 3 ? 0.8 : 1.2) + '" fill="#E8B059"/>'; return '<svg class="stars" aria-hidden="true">' + s + '</svg>'; }
+function chips() {
+  var c = '<button class="chip" title="Ce téléphone : en ligne">' + I('wifi') + '<i></i></button><button class="chip" title="Le bord : envoie">' + I('sailboat') + '<i></i></button>';
+  if (isSk()) c += '<button class="chip" title="Public : 48 h de délai">' + I('eye') + '<span class="ct">48 h</span></button><button class="chip" title="Synchronisation">' + I('refresh-cw') + '<i class="' + (S.offline ? 'warn' : '') + '"></i></button>';
+  return '<div class="chips">' + c + '</div>';
+}
+function avatar(id) {
+  var w = who();
+  return '<button class="av' + (S.night ? ' ring' : '') + '" id="' + (id || 'av') + '" aria-label="' + w[1] + ' — centre de contrôle" aria-expanded="' + S.av + '"><span>' + w[0] + '</span>' + (S.auLarge ? '<em class="anc" title="Au large">' + I('anchor') + '</em>' : '') + '</button>';
+}
+function headerBtns() {
+  return '<button class="hbtn" id="srch" aria-label="Chercher dans l’app">' + I('search') + '</button>' +
+    (!isSk() && tabs().indexOf('messages') < 0 ? '<button class="hbtn" data-go="messages" aria-label="Messages">' + I('mail') + '<span class="badge">3</span></button>' : '') + avatar();
+}
+function brand(tag) { return '<div class="brand"><span class="logo">' + I('sailboat') + '</span><b>wang’ap</b>' + (tag ? '<small>Le tour du monde de Catherine et Bertrand</small>' : '') + '</div>'; }
+function header(tag) { return '<header class="hd">' + stars(14) + brand(tag) + chips() + headerBtns() + '</header>'; }
+function banner() { return S.offline ? '<div class="ban" role="status">' + I('cloud-off') + 'Hors ligne — vos écrits partiront au retour du réseau.</div>' : ''; }
+
+var POSTS = [
+  { d: 'J+187 · 14 nov.', ch: 'La grande traversée', t: 'Le grain de minuit', p: 'Un grain sans prévenir, deux ris en dix minutes, puis le ciel lavé et toutes les étoiles du monde au-dessus du carré.', k: 'grain', l: 14, c: 5 },
+  { d: 'J+185 · 12 nov.', ch: 'La grande traversée', t: 'Les dauphins du matin', p: 'Ils sont venus à l’aube, une vingtaine, jouer dans l’étrave pendant le café. Personne n’a pensé à la photo avant le troisième saut.', k: 'dauphins', l: 22, c: 7 },
+  { d: 'J+182 · 9 nov.', ch: 'La grande traversée', t: 'Le pain du bord', p: 'Troisième essai de levain : enfin une mie qui tient. La recette est à la fin, avec les erreurs des deux premières fois.', k: 'pain', l: 17, c: 9 },
+  { d: 'J+176 · 3 nov.', ch: 'Les îles', t: 'Le mouillage turquoise', p: 'L’ancre a croché du premier coup dans le sable blanc. Bertrand a nagé jusqu’à la plage, Catherine a lu tout l’après-midi.', k: 'mouillage', l: 19, c: 4 }];
+var CHC = { 'La grande traversée': 'var(--c-carte)', 'Les îles': 'var(--c-galerie)' };
+// ⛵ la voilure (inventée) : la proposée = l'estimée du bord ; les plus notées ; les moments que le bord a estimés, à confirmer.
+var SAIL_EST = { v: 'GV 1 ris · Génois', why: 'Estimée par le bord il y a 12 min — vent 19 nds, travers.' };
+var SAIL_TOP = ['GV haute · Gennaker', 'GV 1 ris · Génois', 'GV haute · Génois', 'GV 2 ris · Trinquette', 'Moteur', 'Affalée'];
+var SAIL_REV = [['hier · 22:40', 'GV 2 ris · Trinquette', 'le vent est monté à 25 nds'], ['hier · 06:10', 'GV haute · Gennaker', 'le vent a tourné au largue']];
+var sailNow = function () { return S.sailCur || SAIL_EST.v; };
+var revLeft = function () { return SAIL_REV.filter(function (_, i) { return !S.rev[i]; }).length; };
+// Journal › Traversées (inventées) : départ → arrivée, six chiffres, les voiles, le mot du bord.
+var TRV = [
+  { f: 'Anse Claire', t: 'Île Longue', d: '12 → 17 nov.', nm: '842 M', h: '118 h', avg: '7,1 nds', b24: '196 M', pk: '11,8 nds', w: '17 · 25', sails: [['GV haute · Gennaker', 58], ['GV 1 ris · Génois', 30], ['GV 2 ris · Trinquette', 12]], mot: 'Cinq jours d’alizé régulier, le gennaker trois jours d’affilée et une nuit à deux ris dans les grains. Le mouillage à l’aube, fatigués et heureux.' },
+  { f: 'Port-Soleil', t: 'Anse Claire', d: '28 oct. → 2 nov.', nm: '612 M', h: '115 h', avg: '5,3 nds', b24: '141 M', pk: '9,6 nds', w: '13 · 21', sails: [['GV haute · Génois', 64], ['Moteur', 22], ['GV 1 ris · Génois', 14]], mot: 'Deux jours de pétole au moteur, puis un vent frais qui nous a menés d’une traite jusqu’à l’anse.' },
+  { f: 'La Baie Turquoise', t: 'Port-Soleil', d: '9 → 10 oct.', nm: '125 M', h: '24 h', avg: '5,2 nds', b24: '—', pk: '8,4 nds', w: '11 · 18', sails: [['GV haute · Génois', 81], ['Moteur', 19]], mot: 'Une journée et une nuit au près bon plein, le phare en vue au lever du jour.' },
+  { f: 'Cap Rouge', t: 'La Baie Turquoise', d: '2 oct.', nm: '42 M', h: '8 h', avg: '5,4 nds', b24: '—', pk: '7,9 nds', w: '9 · 14', sails: [['GV haute · Gennaker', 70], ['GV haute · Génois', 30]], mot: 'Une belle journée de largue : le gennaker sorti pour la première fois depuis un mois.' }];
+
+function title(k, sub) { return '<div class="ttl">' + tile(k) + '<h2>' + D[k].l + '</h2></div>' + (sub ? '<span class="sub">' + sub + '</span>' : ''); }
+function journalViews(k) {
+  if (['journal', 'galerie', 'agenda', 'traversees'].indexOf(k) < 0) return '';
+  return '<div class="portbar" role="tablist" style="--c:var(--c-journal)">' + ['journal', 'galerie', 'agenda', 'traversees'].map(function (x) {
+    return '<button role="tab" data-go="' + x + '" aria-selected="' + (x === k) + '">' + I(D[x].i) + (x === 'journal' ? 'Fil' : D[x].l) + '</button>'; }).join('') + '</div>';
+}
+function postCard(p) {
+  return '<article class="card"><div class="ph">' + scene(p.k, 1) + '</div><div class="bd"><span class="chap" style="--c:' + CHC[p.ch] + '">' + p.ch + '</span><div class="meta">' + p.d + '</div><h3>' + p.t + '</h3><p>' + p.p + '</p>' +
+    '<div class="cf"><span>' + I('heart') + p.l + '</span><span>' + I('message-circle') + p.c + '</span></div></div></article>';
+}
+var GKINDS = ['mouillage', 'dauphins', 'etoiles', 'quart', 'grain', 'pain', 'large'];
+var CAL = { 3: 'Les îles', 4: 'Les îles', 9: 'La grande traversée', 12: 'La grande traversée', 14: 'La grande traversée', 19: 'La grande traversée', 22: 'La grande traversée' };
+function mockPage(k) {
+  var body;
+  if (k === 'galerie') body = '<div class="grid">' + Array.from({ length: 18 }, function (_, i) { return '<div>' + scene(GKINDS[i % 7], i + 2) + '</div>'; }).join('') + '</div><p class="endnote">Les 18 dernières — 642 photos et vidéos dans la galerie.</p>';
+  else if (k === 'agenda') {
+    var c = ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (d) { return '<span class="h">' + d + '</span>'; }).join('') + '<span></span><span></span><span></span><span></span><span></span><span></span>';
+    for (var i = 1; i <= 30; i++) c += '<span' + (CAL[i] ? ' class="d' + (S.day === i ? ' sel' : '') + '" style="--cc:' + CHC[CAL[i]] + '" data-day="' + i + '"' : (S.day === i ? ' class="sel" data-day="' + i + '"' : ' data-day="' + i + '"')) + '>' + i + '</span>';
+    var hit = POSTS.filter(function (p) { return +p.d.split(' · ')[1].split(' ')[0] === S.day; })[0];
+    body = '<div class="cal-h">' + I('chevron-left') + '<b>Novembre 2026</b>' + I('chevron-right') + '</div><div class="cal">' + c + '</div>' + (hit ? postCard(hit) : '<div class="empty">' + tile('agenda') + '<span><b>Rien d’écrit le ' + S.day + ' novembre</b><small>Le bord était en mer : la trace, elle, continue sur la Carte.</small></span></div>');
+  } else if (k === 'traversees') {
+    // Flavien, 26 nov. : « similaire à la version publique » — la dernière traversée (les chiffres, les voiles, le mot du bord),
+    // ‹ › ou une ligne touchée la remplace ; puis la liste ou le tableau. PAS de Bilan / Vitesse / Et si… (c'est Performance).
+    var x = TRV[S.trv] || TRV[0], six = [[x.nm, 'milles'], [x.h, 'heures'], [x.avg, 'de moyenne'], [x.b24, 'meilleures 24 h'], [x.pk, 'en pointe'], [x.w, 'vent moyen · max (nds)']];
+    body = '<div class="trvnav"><span>' + (S.trv === 0 ? 'Dernière traversée' : 'Traversée') + '</span><span><button data-trv="' + (S.trv + 1) + '"' + (S.trv >= TRV.length - 1 ? ' disabled' : '') + ' aria-label="Précédente">' + I('chevron-left') + '</button>' + (S.trv + 1) + ' / 18<button data-trv="' + (S.trv - 1) + '"' + (S.trv <= 0 ? ' disabled' : '') + ' aria-label="Suivante">' + I('chevron-right') + '</button></span></div>' +
+      '<article class="card trv"><div class="bd"><div class="meta">' + x.d + '</div><h3>' + x.f + ' → ' + x.t + '</h3><p class="mot">' + x.mot + '</p>' +
+      '<div class="kv">' + six.map(function (y) { return '<div><b>' + y[0] + '</b><small>' + y[1] + '</small></div>'; }).join('') + '</div>' +
+      '<div class="sec" style="margin-top:2px">Voiles</div><ul class="bars">' + x.sails.map(function (y) { return '<li><span>' + y[0] + '</span><i><em style="width:' + y[1] + '%"></em></i><b>' + y[1] + ' %</b></li>'; }).join('') + '</ul></div></article>' +
+      '<div class="sec">Toutes les traversées</div><div class="trvtot"><div><b>18</b><small>traversées</small></div><div><b>3 960</b><small>milles</small></div><div><b>712</b><small>heures en mer</small></div><div><b>196 M</b><small>meilleure journée</small></div></div>' +
+      '<div class="tw" role="tablist"><button data-trvmode="list" aria-selected="' + (S.trvMode === 'list') + '">Liste</button><button data-trvmode="table" aria-selected="' + (S.trvMode === 'table') + '">Tableau</button></div>' +
+      (S.trvMode === 'list'
+        ? TRV.map(function (y, i) { return '<button class="trvrow" data-trv="' + i + '"' + (i === S.trv ? ' aria-current="true"' : '') + '><span><b>' + y.f + ' → ' + y.t + '</b><small>' + y.d + ' · ' + y.nm + ' · ' + y.h + ' · ' + y.avg + '</small></span>' + I('chevron-right') + '</button>'; }).join('')
+        : '<table class="trvtab"><thead><tr><th>De → à</th><th>Dates</th><th>Milles</th><th>Heures</th><th>Moy.</th></tr></thead><tbody>' + TRV.map(function (y, i) { return '<tr' + (i === S.trv ? ' aria-current="true"' : '') + '><td><a href="#" data-trv="' + i + '">' + y.f + ' → ' + y.t + '</a></td><td>' + y.d + '</td><td>' + y.nm.replace(' M', '') + '</td><td>' + y.h.replace(' h', '') + '</td><td>' + y.avg.replace(' nds', '') + '</td></tr>'; }).join('') + '</tbody></table>') +
+      '<p class="note">… et 14 de plus. Une ligne : la carte du haut la montre. ' + (can('performance') ? '<a href="#" data-go="performance">L’analyse (Bilan, Vitesse, Et si on avait su ?) : Performance › Passages ›</a>' : 'Les chiffres et le mot du bord seulement.') + '</p>';
+  }
+  else if (k === 'journal') body = '<div class="fil">' + POSTS.map(postCard).join('') + '</div>';
+  else if (k === 'carte') body = '<div class="mapbox"><svg viewBox="0 0 400 420" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="420" fill="#BFDDE8"/><path d="M0 0H120Q90 60 40 80T0 150Z" fill="#E8DFC6"/><path d="M400 300Q330 290 300 330T260 420H400Z" fill="#E8DFC6"/><path d="M70 70C120 120 150 110 190 170S270 230 300 300" fill="none" stroke="#C0503A" stroke-width="3.5" stroke-linecap="round"/><g transform="translate(300 300)"><circle r="13" fill="#14284B"/></g></svg></div><p class="note">Trace inventée.</p>';
+  else if (k === 'accueil') body = '<div class="nums"><div><b>4 812</b><small>milles</small></div><div><b>187</b><small>jours</small></div><div><b>23</b><small>escales</small></div></div><article class="card"><div class="bd mot"><div class="meta">Le mot du bord · ce matin</div><h3>Une nuit tranquille</h3><p>Vent portant, mer longue, deux quarts sans toucher aux voiles.</p></div></article>' + postCard(POSTS[0]);
+  else if (k === 'messages') body = '<div class="mtabs"><span class="on">' + I('mail') + 'Messages</span><span>' + I('notebook-pen') + 'Livre d’or</span>' + (isSk() ? '<span>' + I('message-circle') + 'Le carré</span>' : '') + '</div><div class="list">' + [['P', 'Paul', 'Bravo pour le grain de minuit !', '#1D5C96'], ['A', 'Anne', 'Vous arrivez quand ?', '#8C2F45']].map(function (r) { return '<div class="r"><span class="ini" style="--c:' + r[3] + '">' + r[0] + '</span><span><b>' + r[1] + '</b><small>' + r[2] + '</small></span></div>'; }).join('') + '</div>';
+  else if (k === 'cockpit') body = '<div class="frame"><div class="fh">' + tile('cockpit') + '<b>Le Cockpit v2 est dessiné à part</b></div><p class="note">Ici seulement son cadre : sa case, la rangée « ⛵ · 💬 Le carré » au-dessus de la barre — la pastille ⛵ ouvre la feuille Voilure (la même que dans l’avatar).</p></div>';
+  else if (k === 'lettres') body = (isSk() ? '<div class="ctas"><button class="cta p">' + I('pen-line') + 'Nouvelle lettre</button><button class="cta">' + I('file-text') + 'Brouillons · 2</button></div>' : '') +
+    [['La lettre de novembre', 'envoyée le 2 nov. · 38 lecteurs'], ['La lettre d’octobre', 'envoyée le 3 oct. · 35 lecteurs'], ['Le départ', 'envoyée le 12 mai · 41 lecteurs']].map(function (x) { return '<article class="card"><div class="bd"><div class="meta">' + x[1] + '</div><h3>' + x[0] + '</h3></div></article>'; }).join('');
+  else body = '<div class="frame"><div class="fh">' + tile('performance') + '<b>L’intérieur de Performance est dessiné à part</b></div><div class="inner"><span class="on">Polaire</span><span>Passages</span><span>Calibration</span><span>Instruments</span><span>⋯</span></div></div>';
+  return body;
+}
+function snapHtml(k) {
+  var v = SNAP[k], f = Array.isArray(v) ? v[0] : v, note = Array.isArray(v) ? v[1] : '';
+  var desk = (S.dev === 'desk' || S.dev === 'ipad') && (k === 'journal' || k === 'reglages');
+  if (desk) f = k === 'journal' ? 'desk-journal' : 'desk-reglages';
+  if (!f) return '<div class="snapbox none"><b>📷 Pas de capture</b><span>' + (NOSNAP[k] || 'Page inchangée.') + '</span></div>';
+  return '<div class="snaplab">📷 page actuelle · données inventées' + (note ? ' — ' + note : '') + '</div><div class="snapbox' + (desk ? ' desk' : '') + '"><img src="' + SNAPDIR + f + '.jpg" alt="La page actuelle « ' + D[k].l + ' », avec des données inventées" loading="lazy"></div>';
+}
+function page() {
+  var k = D[S.page] ? S.page : 'journal', h;
+  if (S.loading) h = title(k, '') + '<div class="sk" style="height:180px;margin-bottom:12px"></div><div class="sk" style="height:16px;width:70%"></div>';
+  else {
+    var hasMock = MOCK.indexOf(k) >= 0, hasSnap = SNAP[k] !== null && SNAP[k] !== undefined;
+    var view = !hasSnap ? 'maquette' : !hasMock ? 'capture' : S.view;
+    h = title(k, D[k].d + '.') + journalViews(k) + (hasMock && hasSnap ? '<div class="tw" role="tablist"><button data-view="capture" aria-selected="' + (view === 'capture') + '">Aujourd’hui</button><button data-view="maquette" aria-selected="' + (view === 'maquette') + '">Demain (maquette)</button></div>' : '') +
+      (view === 'capture' ? snapHtml(k) : (hasMock ? mockPage(k) : snapHtml(k)));
+  }
+  return '<div class="pg' + (S.page === 'cockpit' && S.view === 'maquette' ? '' : '') + '">' + h + '</div>';
+}
+// ── la coque ──
+function activeTab() { var t = tabs(), p = S.page; if (t.indexOf(p) >= 0) return p; if (['galerie', 'agenda', 'traversees'].indexOf(p) >= 0 && t.indexOf('journal') >= 0) return 'journal'; return null; }
+function cell(k) {
+  var on = activeTab() === k && !S.menu;
+  return '<button class="cell' + (on ? ' on' : '') + '" data-go="' + k + '" style="--c:var(--c-' + D[k].c + ')" aria-label="' + D[k].l + '"' + (on ? ' aria-current="page"' : '') + '>' + '<span class="ti">' + I(D[k].i) + '</span><span class="lb">' + D[k].l + '</span>' + badgeOf(k) + '</button>';
+}
+// ☰ Menu devient ✕ Fermer quand la grille est ouverte : le même endroit la ferme.
+function menuCell() {
+  if (S.menu) return '<button class="cell on close" data-close="1" aria-label="Fermer le menu" style="--c:#525D6F"><span class="ti">' + I('x') + '</span><span class="lb">Fermer</span></button>';
+  return '<button class="cell' + (activeTab() ? '' : ' on') + '" data-menu="1" aria-label="Menu" aria-haspopup="dialog" style="--c:#525D6F"><span class="ti">' + I('menu') + '</span><span class="lb">Menu</span>' + (isSk() ? '<span class="badge" title="Administration">2</span>' : '') + '</button>';
+}
+function sailPill(short) { return '<button class="pill sail" data-sail-open="cockpit" aria-label="Voilure : ' + sailNow() + '">' + I('sailboat') + (S.sailOk ? '' : '<span class="q">≈</span>') + (short ? sailNow().split(' · ')[0] : sailNow()) + ' ' + (S.sailOk ? '<span class="ok">✓</span>' : '<span class="q">?</span>') + '</button>'; }
+function dock() { if (S.page !== 'cockpit') return ''; return '<div class="dock">' + (isSk() ? sailPill(false) : '<span></span>') + (can('carre') ? '<button class="pill">' + I('message-circle') + 'Le carré</button>' : '<span></span>') + '</div>'; }
+function mini() {
+  var act = activeTab() || (D[S.page] ? S.page : 'journal');
+  var mid = S.page === 'cockpit' ? (isSk() ? sailPill(true) : '') + (can('carre') ? '<button class="pill" aria-label="Le carré">' + I('message-circle') + '</button>' : '') : '';
+  return '<div class="mini"><button class="rb glass-s" data-go="' + act + '" aria-label="' + D[act].l + '" style="--c:var(--c-' + D[act].c + ')"><span class="ti">' + I(D[act].i) + '</span></button><div class="mid">' + mid + '</div><button class="rb glass-s" data-menu="1" aria-label="Menu">' + I('menu') + '</button></div>';
+}
+var dark = function () { return S.page === 'cockpit' && S.view === 'maquette' ? ' dark' : ''; };
+function phone() {
+  return '<div class="app' + (S.shrunk ? ' shrunk' : '') + (S.menu ? ' menuopen' : '') + dark() + '"><div class="sbar"><span>9:41</span><span>●●● ▮</span></div>' + header(false) + banner() +
+    '<div class="scroll">' + page() + '</div>' + dock() + '<nav class="bar glass-s" aria-label="Navigation">' + tabs().map(cell).join('') + menuCell() + '</nav>' + mini() + (S.dev === 'phone' ? '<div class="home-ind"></div>' : '') + '</div>';
+}
+function land() {
+  return '<div class="app' + (S.menu ? ' menuopen' : '') + dark() + '"><div class="notch"></div><div class="scroll">' + banner() + page() + '</div>' + dock() +
+    '<div class="island glass-s"><span class="logo">' + I('sailboat') + '</span>' + chips() + headerBtns() + '</div><nav class="rail glass-s" aria-label="Navigation">' + tabs().map(cell).join('') + menuCell() + '</nav></div>';
+}
+function ipad() {
+  var mb = S.menu ? '<button class="cell menu-b" data-close="1" aria-label="Fermer le menu"><span class="ti">' + I('x') + '</span>Fermer</button>'
+    : '<button class="cell menu-b" data-menu="1" aria-haspopup="dialog"><span class="ti">' + I('menu') + '</span>Menu' + (isSk() ? '<span class="badge">2</span>' : '') + '</button>';
+  return '<div class="app' + (S.menu ? ' menuopen' : '') + dark() + '"><div class="sbar"><span>9:41  mar. 25 nov.</span><span>100 % ▮</span></div>' + header(true) +
+    '<nav class="tabs-top glass-r" aria-label="Navigation">' + tabs().map(cell).join('') + mb + '</nav>' + banner() + '<div class="scroll">' + page() + '</div>' + dock() + '</div>';
+}
+function row(k) { return '<button class="row" data-go="' + k + '">' + tile(k) + '<span><b>' + D[k].l + '</b><small>' + D[k].d + '</small></span>' + (badgeOf(k) || '') + '<span class="chev">' + I('chevron-right') + '</span></button>'; }
+function lt(k) { return '<button class="lt' + (D[k].folder ? ' folder' : '') + '" data-go="' + k + '">' + tile(k) + D[k].l + badgeOf(k) + '</button>'; }
+function slotsFoot() {
+  var o = function (cur) { return slotChoices().map(function (k) { return '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + D[k].l + '</option>'; }).join(''); };
+  var sl = S.slots[slotKey()];
+  return '<div class="foot5"><label>Case 4 <select id="slot4">' + o(sl[0]) + '</select></label><label>Case 5 <select id="slot5">' + o(sl[1]) + '</select></label></div>';
+}
+function sheet() {
+  if (S.search) return searchSheet();
+  if (!S.menu || S.dev === 'desk') return '';
+  var head = S.folder ? '<div class="sh-h"><button class="back" data-back="1">' + I('chevron-left') + 'Menu</button><h3 style="font-size:22px;margin-left:4px">Administration</h3></div>' : '';
+  var body = S.folder ? ADM.map(row).join('') : grid().map(function (s) { return '<div class="gsec"><div class="sec">' + s[0] + '</div><div class="lgrid">' + s[1].map(lt).join('') + '</div></div>'; }).join('') + slotsFoot();
+  return '<div class="scrim' + (S.anim ? ' opening' : '') + '" data-close="1"></div><div class="sheet grid-sheet glass-r' + (S.anim ? ' opening' : '') + '" role="dialog" aria-modal="true" aria-label="Menu">' + head + '<div class="sh-b">' + body + '</div></div>';
+}
+function searchIndex() {
+  var p = Object.keys(D).filter(function (k) { return can(k) && !D[k].folder; }).map(function (k) { return { t: D[k].l, d: D[k].cr ? 'Raconter' : D[k].adm ? 'Administration' : 'Page', go: k, i: D[k].i, c: D[k].c }; });
+  var s = SETTINGS.filter(function (x) { return x[1].indexOf(isSk() ? 's' : 'f') >= 0; }).map(function (x) { return { t: x[0], d: 'Réglage', go: 'reglages', i: 'settings', c: 'reglages' }; });
+  var a = ACTIONS.filter(function (x) { return x[2].indexOf(isSk() ? 's' : 'f') >= 0; }).map(function (x) { return { t: x[0], d: x[3] ? 'La feuille ⛵ (avatar · Cockpit)' : 'Action · avatar', act: x[3] ? 0 : 1, sail: x[3] ? 1 : 0, i: x[1], c: x[3] ? 'cockpit' : 'reglages' }; });
+  return p.concat(s, a);
+}
+function searchSheet() {
+  var q = S.q.trim().toLowerCase();
+  var norm = function (x) { return x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); };
+  var hits = q ? searchIndex().filter(function (x) { return norm(x.t + ' ' + x.d).indexOf(norm(q)) >= 0; }) : [];
+  var res = q ? (hits.length ? hits.map(function (x) { return '<button class="az" ' + (x.sail ? 'data-sail-open="search"' : x.act ? 'data-act="1"' : 'data-go="' + x.go + '"') + '><span class="tile" style="--c:var(--c-' + x.c + ')">' + I(x.i) + '</span>' + x.t + '<small>' + x.d + '</small></button>'; }).join('') : '<p class="note">Rien pour « ' + S.q.replace(/</g, '') + ' ».</p>')
+    : '<p class="note">Pages, réglages et actions — par exemple « nuit », « lettre », « voileux », « profil ».</p>';
+  return '<div class="scrim" data-close="1"></div><div class="sheet search-sheet glass-r" role="dialog" aria-modal="true" aria-label="Chercher"><div class="srch">' + I('search') +
+    '<input id="q" type="search" value="' + S.q.replace(/"/g, '') + '" placeholder="Chercher une page, un réglage, une action" aria-label="Chercher" autocomplete="off"><button class="x" data-close="1">Annuler</button></div><div class="sh-b">' + res + '</div></div>';
+}
+function lnk(k, indent) { return '<button class="lnk' + (S.page === k ? ' on' : '') + '" data-go="' + k + '" title="' + D[k].l + '"' + (indent ? ' style="padding-left:22px;min-height:36px"' : '') + '>' + tile(k) + '<span class="t">' + D[k].l + '</span>' + badgeOf(k) + '</button>'; }
+function desk() {
+  var w = who();
+  var nav = '<button class="srch" id="srch" style="width:calc(100% - 8px);margin:4px;border:0;cursor:pointer">' + I('search') + '<span style="color:var(--muted)">Chercher</span></button>' + tabs().map(function (k) { return lnk(k); }).join('') +
+    grid().map(function (s) { return '<div class="grp-h">' + s[0] + '</div>' + s[1].map(function (k) { return D[k].folder ? lnk(k) + (S.groups.admin ? ADM.map(function (x) { return lnk(x, true); }).join('') : '') : lnk(k); }).join(''); }).join('');
+  return '<div class="app' + dark() + '"><div class="desk"><aside class="side' + (S.side ? ' col' : '') + '"><div class="top">' + stars(10) + brand(false) + chips() + '</div><nav class="nav" aria-label="Navigation">' + nav + '</nav>' +
+    '<div class="foot">' + avatar('av') + '<span class="who"><b>' + w[1] + '</b><small>' + w[2] + ' · centre de contrôle</small></span><button class="colbtn" id="col" aria-label="Replier la barre">' + I(S.side ? 'chevrons-right' : 'chevrons-left') + '</button></div></aside>' +
+    '<div style="flex:1;display:flex;flex-direction:column;min-width:0;position:relative">' + banner() + '<div class="scroll">' + page() + '</div>' + dock() + '</div></div></div>';
+}
+function controlCentre() {
+  if (!S.av) return '';
+  var w = who();
+  var sw = function (id, ic, label, sub, on) { return '<button class="sw" role="switch" data-sw="' + id + '" aria-checked="' + on + '">' + I(ic) + '<span>' + label + '<small>' + sub + '</small></span><span class="k"></span></button>'; };
+  var pos = S.dev === 'desk' ? 'left:14px;bottom:76px' : S.dev === 'land' ? 'left:68px;top:62px' : S.dev === 'ipad' ? 'right:14px;top:92px' : S.dev === 'se' ? 'right:10px;top:84px' : 'right:10px;top:116px';
+  return '<div class="scrim" data-close="1" style="background:rgba(8,14,28,.18)"></div><div class="cc glass-r" role="dialog" aria-label="Centre de contrôle" style="' + pos + '">' +
+    '<div class="who2"><span class="av"><span>' + w[0] + '</span></span><span><b>' + w[1] + '</b><small>' + w[2] + ' · cet appareil</small></span></div>' +
+    (isSk() ? '<button class="sw sq" data-sail-open="avatar">' + I('sailboat') + '<span>Voilure<small>' + (S.sailOk ? sailNow() + ' ✓' : '≈ ' + sailNow() + ' — à confirmer') + '</small></span>' + (revLeft() ? '<span class="dot" title="Moments à confirmer">' + revLeft() + '</span>' : '<span class="val">›</span>') + '</button>' : '') +
+    sw('large', 'anchor', 'Au large', 'Synchro sobre, Starlink', S.auLarge) + (isSk() ? sw('flux', 'radio-tower', 'Flux voileux', 'Les voileux voient le bord', S.flux) : '') + sw('nuit', 'moon', 'Mode nuit', 'Rouge, pour la vision de nuit', S.night) +
+    '<button class="sw">' + I('refresh-cw') + '<span>Synchro<small>' + (S.offline ? 'Hors ligne · 2 en attente' : 'À jour · il y a 2 min') + '</small></span><span class="val">›</span></button><button class="out" id="out">Se déconnecter</button></div>';
+}
+function sailSheet() {
+  if (!S.sail) return '';
+  var from = { avatar: 'l’avatar', cockpit: 'la pastille ⛵ du Cockpit', search: '🔍' }[S.sail] || 'l’avatar';
+  var whenL = { now: 'maintenant', 15: 'il y a 15 min', 30: 'il y a 30 min', 60: 'il y a 1 h' };
+  var prop = '<div class="sq-prop' + (S.sailOk ? ' ok' : '') + '"><div class="meta">' + (S.sailOk ? 'La voilure notée' : 'La voilure proposée') + '</div><h4>' + sailNow() + '</h4><p>' + (S.sailOk ? 'Notée ' + whenL[S.sailWhen] + ' — la courbe du Cockpit et les polaires la prennent.' : SAIL_EST.why) + '</p>' +
+    (S.sailOk ? '' : '<div class="sq-bt"><button class="ok" data-sq="ok">✓ Oui, c’est ça</button><button data-sq="fix">Corriger…</button></div>') + '</div>';
+  var fixing = S.sailFix != null;
+  var pick = '<div class="sec">' + (fixing ? 'Corriger ' + (S.sailFix === 'now' ? 'maintenant' : SAIL_REV[S.sailFix][0]) + ' : laquelle ?' : 'Noter une voilure — les plus notées d’abord') + '</div>' +
+    '<div class="sq-chips' + (fixing ? ' fix' : '') + '">' + SAIL_TOP.map(function (v) { return '<button data-sq-pick="' + v + '">' + v + '</button>'; }).join('') + '</div>' +
+    (S.sailFix != null && S.sailFix !== 'now' ? '' : '<div class="sec">Depuis quand ? (il y a…)</div><div class="sq-when" role="group">' + ['now', '15', '30', '60'].map(function (k) { return '<button data-sq-when="' + k + '" aria-pressed="' + (String(S.sailWhen) === k) + '">' + { now: 'maintenant', 15: '15 min', 30: '30 min', 60: '1 h' }[k] + '</button>'; }).join('') + '</div><p class="note">Un appui long sur une voilure : « il y a … » tout de suite.</p>');
+  var rev = '<div class="sec">À confirmer · ' + revLeft() + '</div><div class="sq-rev">' + SAIL_REV.map(function (r, i) {
+    var d = S.rev[i];
+    return '<div class="r' + (d ? ' done' : '') + '"><span><b>' + r[0] + ' · ' + (d && d !== 'ok' ? d : r[1]) + '</b><small>' + (d ? (d === 'ok' ? '✓ confirmée' : '✓ corrigée') : 'estimée — ' + r[2]) + '</small></span>' +
+      (d ? '' : '<button data-rev="' + i + '" data-rv="ok" aria-label="Confirmer">✓</button><button data-rev="' + i + '" data-rv="fix">Changer</button>') + '</div>'; }).join('') + '</div>' +
+    '<p class="note">Le bord estime les changements d’après le vent et l’allure ; 3 au plus, sur 36 h. Sur le graphique « Voilure » du Cockpit, toucher une bande : ✓ · Changer · Supprimer · ◀ 5 min ▶.</p>';
+  return '<div class="scrim" data-close="1"></div><div class="sheet sail-sheet glass-r" role="dialog" aria-modal="true" aria-label="Voilure"><div class="grab"></div><div class="sh-h"><h3>' + I('sailboat') + 'Voilure</h3><button class="x" data-close="1">Fermer</button></div><div class="sh-b">' +
+    (S.sailDone ? '<div class="sq-done" role="status">✓ ' + S.sailDone + '</div>' : '') + prop + pick + rev +
+    '<button class="sq-more" data-go="voilure">Mes voiles et l’historique' + I('chevron-right') + '</button><p class="note">Ouverte depuis ' + from + ' : la même feuille partout — la pastille ⛵ du Cockpit, le raccourci de l’avatar, 🔍 « voil ».</p></div></div>';
+}
+function confirmDlg() {
+  if (!S.confirm) return '';
+  return '<div class="scrim" style="z-index:59"></div><div class="dlg glass-r" role="alertdialog" aria-label="Se déconnecter ?"><h4>Se déconnecter ?</h4><p>Il faudra saisir à nouveau votre adresse.</p>' +
+    (S.offline ? '<p class="warn">Hors ligne : vous ne pourrez pas vous reconnecter avant le retour du réseau.</p>' : '') + '<div class="bt"><button id="cancel">Annuler</button><button class="red" id="cancel2">Se déconnecter</button></div></div>';
+}
+function shell() { return (isPhone() ? phone() : S.dev === 'land' ? land() : S.dev === 'ipad' ? ipad() : desk()) + sheet() + controlCentre() + sailSheet() + confirmDlg(); }
+// ── la correspondance (la même table que docs/app-redesign/CORRESPONDANCE.md) ──
+var CORR = {"rows": [["Journal", "Journal (fil)", "/timeline", "SFL", "case 1 (S) · case 2 (F)", 1, "case 1 Journal (S) · case 2 (F)", 1], ["Journal", "Galerie", "/galerie", "SFL", "case 2 (S) · case 3 (F)", 1, "S : Journal › Galerie · F : case 3 Galerie", "2 · 1"], ["Journal", "Agenda (calendrier)", "/calendrier", "SFL", "case 4 (S) · case 5 (F)", 1, "Journal › Agenda", 2], ["Journal", "Traversées (nouvelle vue)", "—", "SFL", "— (n’existe pas)", "—", "grille › Le voyage › Traversées · ou Journal › Traversées", 2], ["Journal", "Nouvelle entrée (récit)", "/timeline?compose=1", "S", "✎ → Nouveau post · ou « Nouvelle entrée » du Journal", 2, "grille › Raconter › Récit · ou « Nouvelle entrée » du Journal", 2], ["Journal", "Déposer des médias", "/galerie?upload=1", "S", "✎ → Médias", 2, "grille › Raconter › Médias", 2], ["Voyage", "Carte", "/map", "SFL", "case 3 (S) · case 4 (F)", 1, "case 2 (S) · case 4 (F, au choix)", 1], ["Voyage", "Accueil famille", "/family", "FL", "case 1", 1, "case 1 Accueil", 1], ["Voyage", "Rejouer le voyage", "/sillages, /sillage", "SFL", "F : Accueil › « Sillage » · S : aucune porte (site public)", "2 · —", "grille › Le voyage › Rejouer", 2], ["Voyage", "Statistiques", "/insights", "SFL", "avatar › Réglages › Statistiques › lien", 4, "grille › En chiffres (S : Le bord · F : Le voyage)", 2], ["Voyage", "Voir en visiteur", "/?asVisitor=1", "SFL", "F : Accueil › « Public » · S : Réglages", "2 · 3", "grille › Gérer › Voir en visiteur", 2], ["Bord", "Cockpit", "/cockpit", "SFL", "S : logo de l’en-tête · F : case 6", 1, "case 3 (S) · case 5 (F, au choix)", 1], ["Bord", "Routage", "/routage", "SL", "S : case 5 · F📡 : avatar › Routage", "1 · 2", "S : case 4 (au choix) · F📡 : grille › Le bord › Routage", "1 · 2"], ["Bord", "Polaires → Performance", "/polaires", "SL", "avatar › Polaires", 2, "grille › Le bord › Performance", 2], ["Bord", "Voilure (feuille courte : la proposée à confirmer ou corriger, noter, les moments à confirmer)", "/cockpit?voiles=1", "S", "avatar › Voilure · Cockpit › ⛵", 2, "avatar › ⛵ Voilure (raccourci) · Cockpit (case 3) › la pastille ⛵ · 🔍 « voil » — la même feuille", 2], ["Bord", "Le carré (discussion)", "Cockpit 💬 · /inbox (sous-onglet)", "SL", "Cockpit › 💬 · S : Messages › Le carré", 2, "Cockpit › 💬 · S : Messages › Le carré", 2], ["Bord", "Tech (entretien)", "/maintenance", "S", "avatar › Tech", 2, "grille › Le bord › Tech", 2], ["Bord", "Tâches", "/todos", "S", "avatar › Tech › onglet Tâches (/todos sans lien)", 3, "grille › Le bord › Tech › Tâches", 3], ["Bord", "Le Renard (IA)", "/renard", "S", "case 6", 1, "grille › Le bord › Le Renard (ou case 4/5 au choix)", "2 (1)"], ["Bord", "Coin des voileux", "/voile-acces", "S", "Cockpit › 👥 · avatar › Réglages › Coin des voileux › lien", "2 · 4", "Cockpit › 👥 · grille › Gérer › Administration › Coin des voileux", "2 · 3"], ["Échanger", "Messages", "/inbox", "SFL", "en-tête ✉️", 1, "S : case 5 (au choix) · F : en-tête ✉️", 1], ["Échanger", "Livre d’or (album)", "/livre-or, /inbox?tab=livre-or", "SFL", "✉️ › onglet Livre d’or", 2, "grille › Le voyage › Livre d’or", 2], ["Échanger", "Livre d’or — modérer", "/livre-or/admin", "S", "✉️ › Livre d’or › Modérer", 3, "grille › Livre d’or › Modérer", 3], ["Échanger", "Livre d’or — équipiers", "/livre-or/crew", "S", "✉️ › Livre d’or › Modérer › Équipiers", 4, "grille › Livre d’or › Modérer › Équipiers", 4], ["Échanger", "Newsletter (le hub)", "/newsletter", "S", "✎ › Newsletter", 2, "grille › Le voyage › Lettres", 2], ["Échanger", "Nouvelle lettre", "/newsletter/new", "S", "✎ › Newsletter › Nouvelle newsletter", 3, "grille › Lettres › « ✎ Nouvelle lettre »", 3], ["Échanger", "Brouillons de lettre", "/newsletter/drafts, /edit/:id", "S", "✎ › Newsletter › Mes brouillons", 3, "grille › Lettres › Brouillons", 3], ["Échanger", "Lettres envoyées (archive)", "/newsletters(/:id)", "SFL", "S : ✎ › Newsletter › Archive · F : e-mails, site", "3 · —", "grille › Le voyage › Lettres", 2], ["Raconter", "Sillage (récits animés à composer)", "/stories", "S", "✎ › Sillage", 2, "grille › Raconter › Sillage", 2], ["Raconter", "Le livre (mise en page)", "/livre", "S", "✎ › Un livre", 2, "grille › Raconter › Album papier", 2], ["Appareil", "État (pastilles)", "feuille État", "SFL", "pastilles de l’en-tête", 1, "pastilles de l’en-tête (inchangé)", 1], ["Appareil", "Au large", "interrupteur", "SFL", "avatar › Au large", 2, "avatar (centre de contrôle) › Au large", 2], ["Appareil", "Flux voileux", "interrupteur", "S", "avatar › Flux voileux", 2, "avatar › Flux voileux", 2], ["Appareil", "Mode nuit rouge", "interrupteur", "SFL", "avatar › Mode nuit rouge · Cockpit 🌙", 2, "avatar › Mode nuit · Cockpit 🌙", 2], ["Appareil", "Synchronisation", "/settings?focus=sync, /settings/sync", "SFL", "avatar › Synchronisation (› panneau)", "2 (3)", "avatar › Synchro (› panneau)", "2 (3)"], ["Appareil", "Déconnexion", "—", "SFL", "avatar › Déconnexion", 2, "avatar › Se déconnecter › confirmer", 3], ["Gérer", "Réglages", "/settings", "SFL", "avatar › Réglages", 2, "grille › Gérer › Réglages (ou 🔍)", 2], ["Gérer", "Aide (et guides, FAQ)", "/aide, /settings?focus=aide, /aide/*.html", "SFL", "avatar › Aide", 2, "grille › Gérer › Aide", 2], ["Gérer", "Notifications (qui reçoit)", "/notifications", "S", "avatar › Réglages › Notifications › lien", 4, "grille › Administration › Notifications", 3], ["Gérer", "Sauvegardes", "/backups", "S", "avatar › Réglages › Sauvegarde & archive › lien", 4, "grille › Administration › Sauvegardes & archive", 3], ["Gérer", "Archives (snapshots)", "/archives", "S", "idem › lien", 4, "grille › Administration › Sauvegardes & archive › Archives", 4], ["Gérer", "Originaux", "/originaux", "S", "idem › lien", 4, "grille › Administration › Sauvegardes & archive › Originaux", 4], ["Gérer", "Corbeille", "/corbeille", "S", "idem › lien", 4, "grille › Administration › Corbeille", 3], ["Gérer", "Activité (audience)", "/activite", "S", "avatar › Réglages › Statistiques › lien", 4, "grille › Administration › Activité", 3], ["Gérer", "Récits Sillage (liste admin)", "/stories", "S", "✎ › Sillage", 2, "grille › Raconter › Sillage", 2], ["Gérer", "Le Renard — base de connaissances", "/renard/admin", "S", "case Renard › gestion", 2, "grille › Le Renard › Lectures du Renard (Flavien)", 3], ["Gérer", "Documents, ingestions, rattrapages", "/documents, /ingests, /backfills", "S", "Renard › gestion › lien", 3, "grille › Le Renard › Lectures du Renard › lien", 4], ["Réglages", "Navigation & position (position manuelle, GPS, collecteur, routage)", "/settings?focus=navigation", "S", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « position »", "3 · 🔍"], ["Réglages", "Visibilité publique", "/settings?focus=public", "S", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « public »", "3 · 🔍"], ["Réglages", "Synchronisation", "/settings?focus=sync", "SFL", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « synchro »", "3 · 🔍"], ["Réglages", "Trace : visualisation et maintenance", "/settings?focus=trace-maintenance", "S", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « trace »", "3 · 🔍"], ["Réglages", "Langue", "/settings?focus=lang", "SFL", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « langue »", "3 · 🔍"], ["Réglages", "Apparence (thèmes, taille du texte, nouveau design)", "/settings?focus=appearance", "SFL", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « apparence »", "3 · 🔍"], ["Réglages", "Composer (liste des 5 outils)", "/settings?focus=compose", "S", "avatar › Réglages › section", 3, "retirée — doublon de « Raconter » (Flavien, 25 nov.) : ses 5 outils sont dans Raconter et Lettres", "—"], ["Réglages", "Statistiques (section)", "/settings?focus=stats", "SFL", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « chiffres »", "3 · 🔍"], ["Réglages", "Chapitres", "/settings?focus=chapters", "S", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « chapitres »", "3 · 🔍"], ["Réglages", "Étapes", "/settings?focus=etapes", "S", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « étapes »", "3 · 🔍"], ["Réglages", "Maintenance technique (bilan, file d’attente)", "/settings?focus=tech-maintenance", "SFL", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « maintenance »", "3 · 🔍"], ["Réglages", "Notifications (cet appareil)", "/settings?focus=notifications", "SFL", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « notifications »", "3 · 🔍"], ["Réglages", "Accès & abonnements", "/settings?focus=access", "S", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « accès »", "3 · 🔍"], ["Réglages", "Le Coin des voileux (section)", "/settings?focus=sailor-access", "S", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « voileux »", "3 · 🔍"], ["Réglages", "Sauvegarde & archive", "/settings?focus=backup", "S", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « sauvegarde »", "3 · 🔍"], ["Réglages", "AIS — suivi en direct", "/settings?focus=ais", "S", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « AIS »", "3 · 🔍"], ["Réglages", "Profil (nom, photo)", "/settings?focus=profile", "SFL", "avatar › Réglages › section", 3, "grille › Réglages › section · ou 🔍 « profil »", "3 · 🔍"], ["Hors coque", "Connexion, pages publiques, liens voileux / équipier / partage", "/login, /voile/:jeton, /equipier/:jeton, /partage/:jeton…", "—", "arbre public (d11)", "—", "inchangé (arbre public)", "—"], ["Hors coque", "Rappels automatiques (fin d’étape, notifications, installer l’app)", "LegEndPrompt, PushEnrolPrompt, LiveNotifReminder", "SFL", "surgissent seuls", "—", "inchangés ; leurs bandeaux dans l’emplacement unique sous l’en-tête", "—"], ["Hors coque", "Diagnostic Sillage", "/sillage/spike", "S", "adresse seule", "—", "adresse seule (outil de développement)", "—"]], "q": ["Réponse de Flavien (25 nov.) : la section « Composer » de Réglages est RETIRÉE — doublon de « Raconter » (Récit · Médias · Sillage · Album papier) et de « ✎ Nouvelle lettre ».", "Réponse de Flavien (25 nov.) : « Lectures du Renard » passe SOUS LA TUILE LE RENARD (depuis sa page), hors du dossier Administration."], "stats": [67, 6, 50, 6]};
+function corrPanel() {
+  var r = isSk() ? 'S' : isLive() ? 'L' : 'F';
+  var rows = CORR.rows.filter(function (x) { return x[3] === '—' || x[3].indexOf(r) >= 0 || (r === 'L' && x[3].indexOf('F') >= 0); });
+  var dom = '', body = '';
+  rows.forEach(function (x) { if (x[0] !== dom) { dom = x[0]; body += '<tr><th colspan="5">' + dom + '</th></tr>'; } body += '<tr><td><b>' + x[1] + '</b><br><small>' + x[2] + '</small></td><td>' + x[4] + '</td><td class="n">' + x[5] + '</td><td>' + x[6] + '</td><td class="n">' + x[7] + '</td></tr>'; });
+  return '<div class="reach"><h3>La correspondance — ' + (isSk() ? 'skipper' : isLive() ? 'famille 📡' : 'famille') + '</h3><p>' + rows.length + ' fonctions d’aujourd’hui → leur place dans la grille · sans place : 0 · touchers depuis n’importe quelle page (iPhone, cases par défaut). Le détail complet : docs/app-redesign/CORRESPONDANCE.md.</p>' +
+    '<table><tr><th>Aujourd’hui</th><th>Porte aujourd’hui</th><th>T.</th><th>Demain</th><th>T.</th></tr>' + body + '</table><p style="margin-top:10px"><b>Questions :</b> ' + CORR.q.join(' · ') + '</p></div>';
+}
+var NOTES = {
+  phone: 'La grille : ☰ fait monter une feuille qui contient la barre — ☰ y devient ✕ « Fermer », qui la replie. 🔍 en haut : pages, réglages, actions. Touchez une case ou une tuile : la capture de la page d’AUJOURD’HUI (données inventées), ou « Demain (maquette) ». ⛵ La voilure : l’avatar (en tête du centre de contrôle) ou la pastille ⛵ du Cockpit — la même feuille.',
+  se: 'iPhone SE : la même grille, sur un écran plus court.', land: 'Couché : la capsule verticale à droite (☰ → ✕), la grille en panneau à sa gauche.',
+  ipad: 'iPad : onglets en haut, ☰ → ✕ « Fermer », la grille en panneau à droite.', desk: 'Ordinateur : la barre latérale suit les sections de la grille ; 🔍 en tête ; le centre de contrôle en bas.'
+};
+function fitBox(box, dev, sz, maxW) {
+  var sc = Math.min(1, maxW / (sz[0] + 24), isPhone() ? 1 : (window.innerHeight * 1.4) / sz[1]);
+  dev.style.width = sz[0] + 'px'; dev.style.height = sz[1] + 'px'; dev.style.transform = 'scale(' + sc + ')';
+  box.style.width = Math.round(sz[0] * sc) + 'px'; box.style.height = Math.round(sz[1] * sc) + 'px';
+}
+function render() {
+  var stage = document.getElementById('stage');
+  var old = stage.querySelector('.scroll'), keep = old ? old.scrollTop : 0;
+  var avail = Math.max(280, Math.min(window.innerWidth, 1600) - 32);
+  if (!document.getElementById('corrbox')) stage.innerHTML = '<div style="width:100%"><div class="fit" id="fit" style="margin:0 auto"><div class="dev" id="dev"></div></div><div id="corrbox"></div></div>';
+  var dev = document.getElementById('dev');
+  dev.dataset.dev = isPhone() ? 'phone' : S.dev; dev.classList.toggle('se', S.dev === 'se'); dev.classList.toggle('night', S.night); dev.innerHTML = shell();
+  fitBox(document.getElementById('fit'), dev, SIZES[S.dev], avail);
+  document.getElementById('corrbox').innerHTML = S.corr ? corrPanel() : '';
+  stage.querySelectorAll('.scroll').forEach(function (el) { if (keep) el.scrollTop = keep; el.addEventListener('scroll', onScroll, { passive: true }); });
+  [['s-dev', S.dev], ['s-role', S.role], ['s-night', S.night ? '1' : '0']].forEach(function (x) { document.querySelectorAll('#' + x[0] + ' button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === x[1])); }); });
+  [['b-menu', S.menu], ['b-av', S.av], ['b-shrink', S.shrunk], ['b-off', S.offline], ['b-corr', S.corr], ['b-srch', S.search]].forEach(function (x) { var b = document.getElementById(x[0]); if (b) b.setAttribute('aria-pressed', String(x[1])); });
+  document.getElementById('notes').innerHTML = NOTES[S.dev] + ' Données et illustrations inventées. Hors champ : l’intérieur du Cockpit, de Performance, du Routage.';
+  S.anim = false;
+  if (S.search) { var qi = document.getElementById('q'); if (qi && document.activeElement !== qi) { qi.focus({ preventScroll: true }); try { qi.setSelectionRange(qi.value.length, qi.value.length); } catch (e) { /* */ } } }
+}
+// ✕ replie la feuille dans la barre (animée, ~260 ms) ; « réduire les animations » : tout de suite.
+var REDUCED = function () { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+function closeMenu() {
+  var sh = document.querySelector('#stage .grid-sheet'), sc = document.querySelector('#stage .scrim');
+  var done = function () { S.menu = false; S.folder = false; S.closing = false; render(); };
+  if (!sh || REDUCED() || S.closing) { done(); return; }
+  S.closing = true; sh.classList.remove('opening'); sh.classList.add('closing'); if (sc) sc.classList.add('closing');
+  setTimeout(done, 260);
+}
+var lastY = 0;
+function onScroll(e) {
+  if (!isPhone()) return;
+  var y = e.target.scrollTop, app = e.target.closest('.app');
+  if (y > lastY + 6 && y > 40) S.shrunk = true; else if (y < lastY - 6 || y < 20) S.shrunk = false;
+  lastY = y; app.classList.toggle('shrunk', S.shrunk); var b = document.getElementById('b-shrink'); if (b) b.setAttribute('aria-pressed', String(S.shrunk));
+}
+function go(p) {
+  if (D[p] && D[p].folder) { if (S.dev === 'desk') { S.groups.admin = !S.groups.admin; render(); return; } S.menu = true; S.folder = true; S.search = false; render(); return; }
+  if (p === 'carre') p = isSk() ? 'messages' : 'cockpit';
+  S.page = p; S.menu = false; S.folder = false; S.search = false; S.sail = false; S.av = false; S.q = ''; S.shrunk = false; S.view = 'capture'; lastY = 0; S.loading = true; render();
+  var n = document.querySelector('#stage .scroll'); if (n) n.scrollTop = 0;
+  setTimeout(function () { S.loading = false; render(); }, 300);
+}
+document.addEventListener('click', function (e) {
+  var t = e.target.closest('button,a[data-go],a[data-trv],[data-close],[data-day]'); if (!t) return;
+  if (t.tagName === 'A') e.preventDefault();
+  var seg = t.closest('.seg');
+  if (seg) { var v = t.dataset.v; if (seg.id === 's-dev') { S.dev = v; S.shrunk = false; } if (seg.id === 's-role') { S.role = v; if (!can(S.page)) S.page = isSk() ? 'journal' : 'accueil'; } if (seg.id === 's-night') S.night = v === '1'; if (S.dev === 'desk') S.menu = false; render(); return; }
+  if (t.id === 'b-corr') { S.corr = !S.corr; render(); return; }
+  if (t.id === 'b-menu') { if (S.menu) { closeMenu(); return; } S.menu = S.dev !== 'desk'; S.anim = true; S.folder = false; S.av = S.search = false; render(); return; }
+  if (t.id === 'b-av') { S.av = !S.av; S.menu = S.search = false; render(); return; }
+  if (t.id === 'b-srch' || t.id === 'srch') { S.search = !S.search; S.q = ''; S.menu = S.av = false; render(); return; }
+  if (t.id === 'b-shrink') { S.shrunk = !S.shrunk; if (!isPhone()) S.dev = 'phone'; S.menu = S.av = S.search = false; render(); return; }
+  if (t.id === 'b-off') { S.offline = !S.offline; render(); return; }
+  if (t.dataset.close) { if (S.sail) { S.sail = false; S.sailFix = null; S.sailDone = ''; render(); return; } if (S.menu) { closeMenu(); return; } S.folder = false; S.av = false; S.search = false; render(); return; }
+  // ⛵ la feuille de la voilure : ✓ la proposée, la corriger, en noter une (et depuis quand), les moments à confirmer.
+  if (t.dataset.sailOpen) { S.sail = t.dataset.sailOpen; S.av = S.menu = S.search = false; S.sailFix = null; S.sailDone = ''; render(); return; }
+  if (t.dataset.sq === 'ok') { S.sailOk = true; S.sailCur = SAIL_EST.v; S.sailDone = 'Confirmée : ' + SAIL_EST.v; render(); return; }
+  if (t.dataset.sq === 'fix') { S.sailFix = 'now'; render(); return; }
+  if (t.dataset.sqWhen) { S.sailWhen = t.dataset.sqWhen; render(); return; }
+  if (t.dataset.sqPick) { var v = t.dataset.sqPick; if (S.sailFix != null && S.sailFix !== 'now') { S.rev[S.sailFix] = v; S.sailDone = 'Corrigée : ' + SAIL_REV[S.sailFix][0] + ' → ' + v; } else { S.sailCur = v; S.sailOk = true; S.sailDone = 'Notée : ' + v + ' (' + ({ now: 'maintenant', 15: 'il y a 15 min', 30: 'il y a 30 min', 60: 'il y a 1 h' })[S.sailWhen] + ')'; } S.sailFix = null; render(); return; }
+  if (t.dataset.rev != null && t.dataset.rv) { var ri = +t.dataset.rev; if (t.dataset.rv === 'ok') { S.rev[ri] = 'ok'; S.sailDone = 'Confirmée : ' + SAIL_REV[ri][0] + ' · ' + SAIL_REV[ri][1]; S.sailFix = null; } else S.sailFix = ri; render(); return; }
+  if (t.dataset.trv != null) { S.trv = Math.max(0, Math.min(TRV.length - 1, +t.dataset.trv)); render(); var sc = document.querySelector('#stage .scroll'); if (sc) sc.scrollTop = 0; return; }
+  if (t.dataset.trvmode) { S.trvMode = t.dataset.trvmode; render(); return; }
+  if (t.dataset.back) { S.folder = false; render(); return; }
+  if (t.dataset.menu) { S.menu = true; S.anim = true; S.folder = false; S.av = S.search = false; render(); return; }
+  if (t.dataset.act) { S.search = false; S.av = true; render(); return; }
+  if (t.dataset.view) { S.view = t.dataset.view; render(); return; }
+  if (t.id === 'av') { S.av = !S.av; S.menu = S.search = false; render(); return; }
+  if (t.id === 'out') { S.confirm = true; render(); return; }
+  if (t.id === 'cancel' || t.id === 'cancel2') { S.confirm = false; S.av = false; render(); return; }
+  if (t.id === 'col') { S.side = !S.side; render(); return; }
+  if (t.dataset.sw) { var k = t.dataset.sw; if (k === 'large') S.auLarge = !S.auLarge; if (k === 'flux') S.flux = !S.flux; if (k === 'nuit') S.night = !S.night; render(); return; }
+  if (t.dataset.day) { S.day = +t.dataset.day; render(); return; }
+  if (t.dataset.go) go(t.dataset.go);
+});
+document.addEventListener('change', function (e) {
+  if (e.target.id === 'slot4' || e.target.id === 'slot5') { var sl = S.slots[slotKey()], i = e.target.id === 'slot4' ? 0 : 1, v = e.target.value; if (sl[1 - i] === v) sl[1 - i] = sl[i]; sl[i] = v; render(); }
+});
+document.addEventListener('input', function (e) { if (e.target.id === 'q') { S.q = e.target.value; render(); } });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && S.sail) { S.sail = false; S.sailFix = null; S.sailDone = ''; render(); return; } if (e.key === 'Escape' && S.menu && !S.av && !S.confirm && !S.search) { closeMenu(); return; } if (e.key === 'Escape' && (S.menu || S.av || S.confirm || S.search)) { S.menu = S.av = S.confirm = S.search = false; S.folder = false; render(); } });
+window.addEventListener('resize', render);
+render();
+})();
+</script>
+<script src="data.js?v=20261126a"></script>
+<script src="wg.js?v=20261126a"></script>
+<script>WG.inert();</script>
+<script src="survey.js?v=20261126a"></script>
+</body>
+</html>

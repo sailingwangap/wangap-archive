@@ -1,0 +1,1 @@
+import{i as e}from"./chunk-DseTPa7n.js";import{n as t}from"./jsx-runtime-C6D02mtk.js";import{a as n,i as r,r as i}from"./nightMode-U0d_xkB9.js";var a=e(t(),1);function o(){return{night:(0,a.useSyncExternalStore)(n,i,()=>!1),setNight:r,toggle:(0,a.useCallback)(()=>r(!i()),[])}}export{o as t};
