@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ⚠️⚠️ FICHIER GÉNÉRÉ — scripts/routing/build-route-local-bundle.mjs (sources 53c27da25a70eefd, 80 fichiers).
+// ⚠️⚠️ FICHIER GÉNÉRÉ — scripts/routing/build-route-local-bundle.mjs (sources 897c61256cb024c9, 81 fichiers).
 // Le routeur de Wang'ap pour le PC du bord : node route-local.mjs --help.
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -526,14 +526,15 @@ async function boatPosition() {
 			if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
 		}
 	} catch {}
-	const { data, error } = await createClient(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }).from("waypoints").select("recorded_at, latitude, longitude").is("superseded_by", null).order("recorded_at", { ascending: false }).limit(1);
+	const { data, error } = await createClient(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }).from("waypoints").select("recorded_at, latitude, longitude, speed").is("superseded_by", null).order("recorded_at", { ascending: false }).limit(1);
 	if (error || !data?.length) throw new Error(`position du bateau : ${error?.message || "aucune"}`);
 	return {
 		lat: data[0].latitude,
 		lon: data[0].longitude,
 		at: data[0].recorded_at,
 		kind: "bateau",
-		name: `Wang'ap (${data[0].recorded_at.slice(0, 16).replace("T", " ")}Z)`
+		name: `Wang'ap (${data[0].recorded_at.slice(0, 16).replace("T", " ")}Z)`,
+		...Number.isFinite(Number(data[0].speed)) && data[0].speed != null ? { sog: Number(data[0].speed) } : {}
 	};
 }
 /**
@@ -4222,10 +4223,93 @@ var DEFAULT_LIMITS = {
 *   polar (table), wind(lat, lon, ms) → { tws, twd, gust } | null,
 *   wave(lat, lon, ms) → m | null,
 *   land : { isLand, segmentHitsLand },  forbidden : [ring [[lon, lat], …]],
-*   limits, dtH = 1, headingStep = 5, maxHours = 168, coast, forbiddenMask, coastIndex
+*   limits, dtH = 1, headingStep = 5, maxHours = 168, coast, forbiddenMask, coastIndex,
+*   horizonMs (la fin de la prévision : « trop courte » seulement si le front l'atteint),
+*   soft ({ penalty } : EN MER, au-delà des limites permis mais pénalisé — ROUTE-CAUSE)
 * }
-* → { ok, reason?, arrivalMs, hours, distanceNm, points: [...], stats }
+* → { ok, reason?, cause?, arrivalMs, hours, distanceNm, points: [...], stats }
+*
+* ⭐ ROUTE-CAUSE (Flavien, 15 déc. : « Say the real cause, for example « rafales 29 nds > 27 vers le 17 déc. ». Keep
+* "forecast too short" for when the route actually runs out of forecast… At sea, soften the limits ») — le 15 déc., Wang'ap
+* → Martinique (540 milles) : les six modèles « prévision trop courte (62 h) » alors que la prévision couvrait 10 jours.
+* `beyondForecast` passait à vrai dès qu'UNE lecture du vent tombait hors de la grille (dans l'espace ou dans le temps), et
+* un front tué par les LIMITES (rafales 27–30 nds > 27 avec la marge) était dit « trop court ». Désormais chaque refus est
+* compté par cause à chaque pas (le temps, l'espace, le vent, les rafales, les vagues, l'allure, la côte) ; quand le front
+* meurt : `short` SEULEMENT s'il a atteint la fin de la prévision (`horizonMs`), sinon `cause` = { limit, value, max, atMs,
+* hours } — la limite qui a refusé le plus de mouvements au dernier pas, la valeur médiane refusée.
 */
+var ROUTE_LIMIT_CAUSES = [
+	"gust",
+	"tws",
+	"wave"
+];
+var VALUES_CAP = 4e3;
+var newTally = () => ({
+	time: 0,
+	space: 0,
+	tws: [],
+	gust: [],
+	wave: [],
+	angle: 0,
+	coast: 0,
+	n: {
+		tws: 0,
+		gust: 0,
+		wave: 0
+	}
+});
+var addVal = (X, c, v) => {
+	X.n[c] += 1;
+	if (X[c].length < VALUES_CAP) X[c].push(v);
+	else X[c][X.n[c] % VALUES_CAP] = v;
+};
+var mergeTally = (S, T) => {
+	S.time += T.time;
+	S.space += T.space;
+	S.angle += T.angle;
+	S.coast += T.coast;
+	for (const c of ROUTE_LIMIT_CAUSES) {
+		const every = Math.max(1, Math.ceil(T[c].length / 200));
+		for (let i = 0; i < T[c].length; i += every) if (S[c].length < VALUES_CAP) S[c].push(T[c][i]);
+		else S[c][(S.n[c] + i) % VALUES_CAP] = T[c][i];
+		S.n[c] += T.n[c];
+	}
+};
+var q95 = (xs) => {
+	const v = [...xs].sort((a, b) => a - b);
+	return v.length ? v[Math.floor(.95 * (v.length - 1))] : null;
+};
+var countOf = (T, c) => T.n?.[c] ?? T[c].length;
+/** La cause d'un front mort (ou coincé) à l'instant `t` d'après ses refus → { limit, value?, max?, atMs, hours }. */
+function causeOfTally(T, L, t, hours) {
+	const lim = ROUTE_LIMIT_CAUSES.filter((c) => countOf(T, c)).sort((a, b) => countOf(T, b) - countOf(T, a))[0];
+	if (lim) {
+		const max = lim === "gust" ? L.maxGust : lim === "tws" ? L.maxTws : L.maxWave;
+		return {
+			limit: lim,
+			value: Math.round(q95(T[lim]) * 10) / 10,
+			max: Math.round(max * 10) / 10,
+			atMs: t,
+			hours
+		};
+	}
+	if (T.coast || T.angle) return {
+		limit: T.coast >= T.angle ? "coast" : "angle",
+		atMs: t,
+		hours
+	};
+	return {
+		limit: T.time ? "time" : "space",
+		atMs: t,
+		hours
+	};
+}
+var CAUSE_FR = {
+	gust: "rafales",
+	tws: "vent",
+	wave: "vagues"
+};
+var causeText = (c) => ROUTE_LIMIT_CAUSES.includes(c.limit) ? `${CAUSE_FR[c.limit]} ${c.value} ${c.limit === "wave" ? "m" : "nds"} > ${c.max}` : c.limit === "coast" ? "la côte" : c.limit === "angle" ? "le vent de face" : "hors de la prévision";
 function route(opts) {
 	const L = {
 		...DEFAULT_LIMITS,
@@ -4251,14 +4335,37 @@ function route(opts) {
 		coastIndex: opts.coastIndex || null,
 		zoneStepNm: opts.zoneStepNm ?? .4
 	});
-	let beyondForecast = false;
+	const horizonMs = Number.isFinite(opts.horizonMs) ? opts.horizonMs : null;
+	const soft = opts.soft && opts.soft.penalty > 0 && opts.soft.penalty <= 1 ? opts.soft : null;
+	let T = newTally();
+	let bestDq = distNm(start, dest);
+	let improvedT = departMs;
+	let S = newTally();
+	const stuckCause = (tEnd) => {
+		if ((tEnd - improvedT) / 36e5 < 12 || !ROUTE_LIMIT_CAUSES.some((c) => S.n[c])) return null;
+		return causeOfTally(S, L, improvedT, Math.round((improvedT - departMs) / 36e5));
+	};
 	const move = (p, heading, t, night = false) => {
 		const w = wind(p.lat, p.lon, t);
 		if (!w) {
-			beyondForecast = true;
+			if (horizonMs == null || t >= horizonMs) T.time++;
+			else T.space++;
 			return null;
 		}
-		if (w.tws > L.maxTws || w.gust != null && w.gust > L.maxGust) return null;
+		let over = null;
+		if (w.tws > L.maxTws) {
+			addVal(T, "tws", w.tws);
+			if (!soft) return null;
+			over = { tws: w.tws };
+		}
+		if (w.gust != null && w.gust > L.maxGust) {
+			addVal(T, "gust", w.gust);
+			if (!soft) return null;
+			over = {
+				...over,
+				gust: w.gust
+			};
+		}
 		const twa = twaAbs(heading, w.twd);
 		const hs = wave ? wave(p.lat, p.lon, t) : null;
 		const minTwa = hs != null && hs >= L.seaWave ? L.minTwaInSea : L.minTwa;
@@ -4270,7 +4377,19 @@ function route(opts) {
 			elapsedH: (t - voyage0) / 36e5,
 			night
 		});
-		if (!go) return null;
+		if (!go) {
+			T.angle++;
+			return null;
+		}
+		if (over) return {
+			speed: go.speed * soft.penalty,
+			mode: go.mode,
+			tws: w.tws,
+			twd: w.twd,
+			twa,
+			gust: w.gust,
+			over
+		};
 		return {
 			speed: go.speed,
 			mode: go.mode,
@@ -4292,6 +4411,7 @@ function route(opts) {
 	for (let k = 0; k < nSteps && !best; k++) {
 		const t = departMs + k * dtH * 36e5;
 		const bySector = /* @__PURE__ */ new Map();
+		T = newTally();
 		let closest = null;
 		for (const p of iso) {
 			const night = nightOn ? nightAt$1(p.lat, p.lon, t) : false;
@@ -4312,13 +4432,33 @@ function route(opts) {
 				continue;
 			}
 			for (let h = 0; h < 360; h += step) {
-				const mv = move(p, h, t, night);
+				let mv = move(p, h, t, night);
 				if (!mv) continue;
-				const q = destination(p, h, mv.speed * dtH);
-				if (!clear(p, q)) continue;
+				let q = destination(p, h, mv.speed * dtH);
+				if (!clear(p, q)) {
+					T.coast++;
+					continue;
+				}
 				if (wave) {
 					const hs = wave(q.lat, q.lon, t + dtH * 36e5);
-					if (hs != null && hs > L.maxWave) continue;
+					if (hs != null && hs > L.maxWave) {
+						addVal(T, "wave", hs);
+						if (!soft) continue;
+						if (!mv.over) {
+							mv = {
+								...mv,
+								speed: mv.speed * soft.penalty,
+								over: { wave: hs }
+							};
+							q = destination(p, h, mv.speed * dtH);
+						} else mv = {
+							...mv,
+							over: {
+								...mv.over,
+								wave: hs
+							}
+						};
+					}
 				}
 				const d0 = distNm(start, q);
 				const sec = Math.round((bearing(start, q) - startBrgToDest + 540) % 360 - 180);
@@ -4344,20 +4484,60 @@ function route(opts) {
 		if (best) break;
 		iso = [...bySector.values()];
 		if (closest && closest.dq <= 3 / dtH * closest.reach && !iso.includes(closest.node)) iso.push(closest.node);
-		if (!iso.length) return beyondForecast ? {
+		if (closest && closest.dq < bestDq - 1) {
+			bestDq = closest.dq;
+			improvedT = t + dtH * 36e5;
+			S = newTally();
+		} else mergeTally(S, T);
+		if (!iso.length) {
+			const limitHit = ROUTE_LIMIT_CAUSES.some((c) => T.n[c]);
+			if (T.time > 0 && !limitHit) {
+				const sc = stuckCause(t);
+				if (sc) return {
+					ok: false,
+					stuck: true,
+					reason: `aucune route dans les limites : coincée depuis ${sc.hours} h — ${causeText(sc)}`,
+					cause: sc
+				};
+				return {
+					ok: false,
+					short: true,
+					reason: `prévision trop courte (${k * dtH} h) pour atteindre l'arrivée`,
+					cause: {
+						limit: "time",
+						atMs: t,
+						hours: k * dtH
+					}
+				};
+			}
+			const cause = causeOfTally(T, L, t, k * dtH);
+			return {
+				ok: false,
+				reason: `aucune route dans les limites après ${k * dtH} h : ${causeText(cause)}`,
+				cause
+			};
+		}
+	}
+	if (!best) {
+		const tEnd = departMs + nSteps * dtH * 36e5;
+		const sc = stuckCause(tEnd);
+		if (sc) return {
+			ok: false,
+			stuck: true,
+			reason: `aucune route dans les limites : coincée depuis ${sc.hours} h — ${causeText(sc)}`,
+			cause: sc
+		};
+		return {
 			ok: false,
 			short: true,
-			reason: `prévision trop courte (${k * dtH} h) pour atteindre l'arrivée`
-		} : {
-			ok: false,
-			reason: `aucune route dans les limites après ${k * dtH} h`
+			reason: `pas d'arrivée en ${maxHours} h (prévision trop courte)`,
+			cause: {
+				limit: "time",
+				atMs: tEnd,
+				hours: maxHours
+			}
 		};
 	}
-	if (!best) return {
-		ok: false,
-		short: true,
-		reason: `pas d'arrivée en ${maxHours} h (prévision trop courte)`
-	};
 	const pts = [];
 	for (let n = best; n; n = n.parent) pts.push(n);
 	pts.reverse();
@@ -4374,7 +4554,8 @@ function route(opts) {
 			twd: next?.twd ?? n.twd ?? null,
 			twa: next?.twa ?? n.twa ?? null,
 			gust: next?.gust ?? n.gust ?? null,
-			wave: wave ? wave(n.lat, n.lon, n.t) : null
+			wave: wave ? wave(n.lat, n.lon, n.t) : null,
+			...soft && next?.over ? { over: next.over } : {}
 		};
 	});
 	let distanceNm = 0;
@@ -4385,6 +4566,7 @@ function route(opts) {
 	let maxTws = 0;
 	let maxGust = null;
 	let maxWave = 0;
+	let overH = 0;
 	for (let i = 0; i < points.length - 1; i++) {
 		const a = points[i];
 		const b = points[i + 1];
@@ -4397,6 +4579,7 @@ function route(opts) {
 		maxTws = Math.max(maxTws, a.tws || 0);
 		if (a.gust != null) maxGust = Math.max(maxGust ?? 0, a.gust);
 		maxWave = Math.max(maxWave, a.wave || 0);
+		if (a.over) overH += h;
 	}
 	const hours = (best.t - departMs) / 36e5;
 	return {
@@ -4413,7 +4596,8 @@ function route(opts) {
 			downH,
 			maxTws,
 			maxGust,
-			maxWave
+			maxWave,
+			...soft ? { overH } : {}
 		}
 	};
 }
@@ -7959,7 +8143,8 @@ async function runJobs(ctx, grids, jobs, { limits = ctx.limits, threads = ctx.th
 		forbidden: ctx.forbidden,
 		forbiddenMask: ctx.forbiddenMask.data,
 		coastIndex: ctx.coastIndex?.data,
-		limits
+		limits,
+		...ctx.soft ? { soft: ctx.soft } : {}
 	}, Math.max(1, Math.min(jobs.length, threads)));
 	try {
 		let n = 0;
@@ -8849,7 +9034,7 @@ function staleReason(weather) {
 *    CRITIQUE sur la route de référence, « à surveiller » si un modèle seulement ;
 *  · `hazards` : hazardsAlong() — dedans : mid ; frôlé (≤ 30 milles) : ok.
 */
-function watchList({ light, nightShare, motorH, flagged, limits, marginRows = [], margin = null, day = true, fuel = null, fuelWorst = null, hazards = [], relaxed = [], avoidLifted = [], weather = null }) {
+function watchList({ light, nightShare, motorH, flagged, limits, marginRows = [], margin = null, day = true, fuel = null, fuelWorst = null, hazards = [], relaxed = [], avoidLifted = [], weather = null, beyond = [] }) {
 	const w = [];
 	if (weather?.stale) w.push({
 		code: "staleWeather",
@@ -8859,7 +9044,13 @@ function watchList({ light, nightShare, motorH, flagged, limits, marginRows = []
 		models: weather.staleModels || [],
 		waves: Boolean(weather.wavesStale)
 	});
-	for (const r of relaxed) if (r.criterion === "limits") w.push({
+	if (beyond.length) w.push({
+		code: "beyond",
+		level: "bad",
+		n: beyond.length,
+		stretches: beyond.slice(0, 3)
+	});
+	for (const r of relaxed) if (r.criterion === "limits" && !r.soft) w.push({
 		code: "relaxedMargin",
 		level: "mid",
 		asked: Math.round(r.asked * 100),
@@ -8921,7 +9112,7 @@ function watchList({ light, nightShare, motorH, flagged, limits, marginRows = []
 		inSeason: h.inSeason,
 		avoid: h.avoid
 	});
-	if (flagged.length) w.push({
+	if (beyond.length) {} else if (flagged.length) w.push({
 		code: "limits",
 		level: "bad",
 		count: flagged.length,
@@ -8965,6 +9156,80 @@ function watchList({ light, nightShare, motorH, flagged, limits, marginRows = []
 		leftRangeNm: fuel.leftRangeNm
 	});
 	return w;
+}
+/** Au-delà des limites, un mouvement compte cette fraction de sa vitesse (le front préfère ce qui reste dedans). */
+var SOFT_PENALTY = .6;
+function seaStart(from, { coastIndex = null, atSea = null } = {}) {
+	if (atSea === true || atSea === false) return atSea;
+	if (from?.kind !== "bateau" || !Number.isFinite(from?.lat) || !Number.isFinite(from?.lon)) return false;
+	if (Number(from.sog) >= 1.5) return true;
+	return coastIndex?.near ? !coastIndex.near(from, from, 5) : false;
+}
+/**
+* ROUTE-CAUSE — les TRONÇONS au-delà des limites d'une route calculée en mer (ses points `over`, chacun le mouvement qui
+* en part) → [{ fromMs, toMs, tws, gust, wave }] (le plus fort de chaque limite dépassée sur le tronçon), pur.
+*/
+function overStretches(points) {
+	const out = [];
+	let cur = null;
+	const r1 = (x) => x == null ? null : Math.round(x * 10) / 10;
+	for (let i = 0; i < (points?.length || 0) - 1; i++) {
+		const o = points[i].over;
+		if (!o) {
+			if (cur) {
+				out.push(cur);
+				cur = null;
+			}
+			continue;
+		}
+		if (!cur) cur = {
+			fromMs: points[i].t,
+			toMs: points[i + 1].t,
+			tws: null,
+			gust: null,
+			wave: null
+		};
+		cur.toMs = points[i + 1].t;
+		for (const k of [
+			"tws",
+			"gust",
+			"wave"
+		]) if (o[k] != null) cur[k] = Math.max(cur[k] ?? 0, o[k]);
+	}
+	if (cur) out.push(cur);
+	return out.map((s) => ({
+		...s,
+		tws: r1(s.tws),
+		gust: r1(s.gust),
+		wave: r1(s.wave)
+	}));
+}
+/**
+* ROUTE-CAUSE — la cause d'un calcul sans route (pur) : celle du modèle de référence s'il est bloqué, sinon du premier
+* bloqué ; des « trop courts » seulement : la fin de la prévision. → { reason: 'limits' | 'blocked' | 'short', cause }
+*/
+function noRouteCause(R, models) {
+	const blocked = models.filter((m) => R[m] && !R[m].ok && !R[m].short);
+	if (!blocked.length) {
+		const s = models.find((m) => R[m]?.short && R[m].cause);
+		return {
+			reason: "short",
+			cause: s ? R[s].cause : null
+		};
+	}
+	const weatherLimit = (m) => [
+		"gust",
+		"tws",
+		"wave"
+	].includes(R[m]?.cause?.limit);
+	const order = ["ecmwf_ifs025", ...blocked.filter((m) => m !== "ecmwf_ifs025")].filter((m) => blocked.includes(m));
+	const pick = order.find(weatherLimit) || order.find((m) => R[m].cause) || blocked[0];
+	const cause = R[pick]?.cause || null;
+	return {
+		reason: cause && weatherLimit(pick) ? "limits" : "blocked",
+		cause,
+		model: pick
+	};
 }
 /**
 * L'ordre des essais quand aucun modèle ne passe (pur) : la marge relâchée de
@@ -9136,6 +9401,10 @@ async function computeAdvice(request, { cacheDir, threads = Math.max(1, os.avail
 		...Number.isFinite(limits.minDepth) ? { minDepth: limits.minDepth } : {},
 		log
 	});
+	const atSea = seaStart(from0, {
+		coastIndex: CH.coastIndex,
+		atSea: request.options?.atSea ?? null
+	});
 	const sea = (p) => {
 		const q = snapToSea(CH.land, p);
 		if (!q) {
@@ -9294,7 +9563,7 @@ async function computeAdvice(request, { cacheDir, threads = Math.max(1, os.avail
 	const zones = hazardZones(prefs);
 	const avoid = avoidRings(zones, stops);
 	const relaxed = [];
-	const runModels = async (L, forbiddenAll) => {
+	const runModels = async (L, forbiddenAll, soft = null) => {
 		const pool = IO.createPool(new URL("./routeWorker.mjs", import.meta.url), {
 			polar: POLAR.mixed.table,
 			grids,
@@ -9304,7 +9573,8 @@ async function computeAdvice(request, { cacheDir, threads = Math.max(1, os.avail
 			forbidden: forbiddenAll,
 			forbiddenMask: CH.forbiddenMask.data,
 			coastIndex: CH.coastIndex.data,
-			limits: L
+			limits: L,
+			...soft ? { soft } : {}
 		}, Math.max(1, Math.min(models.length, threads)));
 		try {
 			let n = 0;
@@ -9366,10 +9636,17 @@ async function computeAdvice(request, { cacheDir, threads = Math.max(1, os.avail
 		R = await runModels(routeLimits, [...CH.forbidden, ...avoidNow]);
 		if (!allBlocked(R)) break;
 	}
-	if (scale !== askedScale) relaxed.push({
+	let softUsed = false;
+	if (atSea && allBlocked(R)) {
+		softUsed = true;
+		log(`⚠ en mer : aucune route dans les limites, même à 100 % — au-delà, pénalisé (× ${SOFT_PENALTY})`);
+		R = await runModels(routeLimits, [...CH.forbidden, ...avoidNow], { penalty: SOFT_PENALTY });
+	}
+	if (scale !== askedScale || softUsed) relaxed.push({
 		criterion: "limits",
 		asked: askedScale,
-		best: scale
+		best: scale,
+		...softUsed ? { soft: true } : {}
 	});
 	const avoidLifted = [...avoid.lifted.map((id) => ({
 		id,
@@ -9454,6 +9731,7 @@ async function computeAdvice(request, { cacheDir, threads = Math.max(1, os.avail
 		margin: {
 			asked: askedScale,
 			used: scale,
+			...softUsed ? { soft: true } : {},
 			limits: {
 				maxTws: routeLimits.maxTws,
 				maxGust: routeLimits.maxGust,
@@ -9463,6 +9741,7 @@ async function computeAdvice(request, { cacheDir, threads = Math.max(1, os.avail
 		relaxed,
 		avoided,
 		avoidLifted,
+		...atSea ? { atSea: true } : {},
 		charts: CH.sources,
 		forbidden: CH.forbidden.map((r) => r.map(([lo, la]) => [Math.round(lo * 1e4) / 1e4, Math.round(la * 1e4) / 1e4])),
 		polar: {
@@ -9495,21 +9774,25 @@ async function computeAdvice(request, { cacheDir, threads = Math.max(1, os.avail
 	if (!refModel) {
 		await astar.close();
 		const st = staleReason(weather);
+		const nr = noRouteCause(R, models);
 		return applyWeatherSource({
 			...base,
 			ok: false,
-			reason: blocked.length ? "blocked" : "short",
+			reason: nr.reason,
+			...nr.cause ? { cause: nr.cause } : {},
 			models: Object.fromEntries(models.map((m) => [m, {
 				ok: false,
 				short: Boolean(R[m].short),
-				reason: R[m].reason
+				reason: R[m].reason,
+				...R[m].cause ? { cause: R[m].cause } : {}
 			}])),
 			confidence: {
 				level: "faible",
 				reasons: [...st ? [st] : [], {
 					code: blocked.length ? "blocked" : "short",
 					level: blocked.length ? "bad" : "out",
-					models: blocked.length ? blocked : short
+					models: blocked.length ? blocked : short,
+					...nr.cause && blocked.length ? { cause: nr.cause } : {}
 				}]
 			},
 			...ask ? { reuse: reuseBlock({
@@ -9600,6 +9883,7 @@ async function computeAdvice(request, { cacheDir, threads = Math.max(1, os.avail
 		fuelReserveL: fuel.reserveL,
 		zones
 	});
+	const overLimits = softUsed ? overStretches(ref.points) : [];
 	const watch = watchList({
 		light,
 		nightShare: Math.round(nightShare * 100) / 100,
@@ -9623,7 +9907,8 @@ async function computeAdvice(request, { cacheDir, threads = Math.max(1, os.avail
 		hazards,
 		relaxed,
 		avoidLifted,
-		weather
+		weather,
+		beyond: overLimits
 	});
 	const fatigue = fatigueAlong(ref.points, limits, {
 		isNight,
@@ -9684,7 +9969,8 @@ async function computeAdvice(request, { cacheDir, threads = Math.max(1, os.avail
 			} : {
 				ok: false,
 				short: Boolean(R[m].short),
-				reason: R[m].reason
+				reason: R[m].reason,
+				...R[m].cause ? { cause: R[m].cause } : {}
 			},
 			weather: routeWeather(weather, m)
 		}])),
@@ -9698,6 +9984,7 @@ async function computeAdvice(request, { cacheDir, threads = Math.max(1, os.avail
 		firstFarMs: firstFar?.t ?? null,
 		confidence,
 		watch,
+		...overLimits.length ? { overLimits } : {},
 		fatigue: {
 			...fatigue,
 			runs: fatigue.runs.slice(0, 3)
@@ -9859,6 +10146,7 @@ async function computeAdvice(request, { cacheDir, threads = Math.max(1, os.avail
 			threads,
 			cacheDir,
 			log,
+			...softUsed ? { soft: { penalty: SOFT_PENALTY } } : {},
 			fetchEnsemble: ensBase ? ensBase.fetch : wx.offline ? wx.ensemble : (m, b, o = {}) => IO.fetchEnsembleGrids(m, b, {
 				...o,
 				cacheDir,
@@ -10165,7 +10453,8 @@ async function followUpAdvice(F) {
 		bilan: bilanFor,
 		createPool: IO.createPool,
 		guard: GUARD,
-		onDrop: (d) => newDropped.push(d)
+		onDrop: (d) => newDropped.push(d),
+		...B.margin?.soft ? { soft: { penalty: SOFT_PENALTY } } : {}
 	};
 	const baseRef = {
 		ok: true,
@@ -12245,7 +12534,12 @@ function routeChain(stops, departMs, opts) {
 		if (maxHours < 1) return {
 			ok: false,
 			short: true,
-			reason: `prévision trop courte pour la jambe ${i + 1}`
+			reason: `prévision trop courte pour la jambe ${i + 1}`,
+			cause: {
+				limit: "time",
+				atMs: t,
+				hours: (t - departMs) / 36e5
+			}
 		};
 		const coastFree = Boolean(stops[i].strait && stops[i].strait === stops[i + 1].strait);
 		const r = route({
@@ -12286,7 +12580,8 @@ function routeChain(stops, departMs, opts) {
 			downH: sum("downH"),
 			maxTws: max("maxTws"),
 			maxGust: max("maxGust"),
-			maxWave: max("maxWave")
+			maxWave: max("maxWave"),
+			...opts.soft ? { overH: legs.reduce((s, r) => s + (r.stats.overH || 0), 0) } : {}
 		}
 	};
 }
@@ -12302,7 +12597,7 @@ function routeThread(D) {
 	const coast = D.coast ? maskFromGrid(D.coast) : null;
 	const forbiddenMask = D.forbiddenMask ? maskFromGrid(D.forbiddenMask) : null;
 	const coastIndex = D.coastIndex ? indexFromData(D.coastIndex) : null;
-	return ({ model, stops, departMs, limits = null }) => {
+	return ({ model, stops, departMs, limits = null, soft = null }) => {
 		const g = D.grids[model];
 		return routeChain(stops, departMs, {
 			polar: D.polar,
@@ -12315,7 +12610,8 @@ function routeThread(D) {
 			coastIndex,
 			limits: limits || D.limits,
 			maxHours: 400,
-			horizonMs: g.times[g.times.length - 1]
+			horizonMs: g.times[g.times.length - 1],
+			...soft || D.soft ? { soft: soft || D.soft } : {}
 		});
 	};
 }
@@ -14359,7 +14655,7 @@ var polar_wangap_default = {
 	}
 };
 //#endregion
-//#region ../../../../../../../Users/flavienmaire/Documents/code-cursor/JDB_Wang'ap/JDB_wangap/node_modules/tz-lookup/tz.js
+//#region ../../../node_modules/tz-lookup/tz.js
 var require_tz = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 	function tzlookup(Y, W) {
 		"use strict";
