@@ -1,12 +1,12 @@
 {
-  "snapshot_date": "2026-12-21T10:18:59.528Z",
-  "snapshot_number": 35,
+  "snapshot_date": "2026-12-28T11:04:12.134Z",
+  "snapshot_number": 36,
   "stats": {
-    "posts": 82,
-    "etapes": 12,
-    "chapters": 5,
-    "photos": 939,
-    "waypoints": 43590
+    "posts": 83,
+    "etapes": 13,
+    "chapters": 6,
+    "photos": 966,
+    "waypoints": 35363
   },
   "generator": "wangap-archive V2.1.2 Batch 6 (frozen SPA)",
   "archive_repo": "sailingwangap/wangap-archive"

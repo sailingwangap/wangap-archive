@@ -184,7 +184,7 @@
 // away the journal it exists to protect.
 //
 // So: bump CACHE_NAME on a release again, as the repo always said.
-const CACHE_NAME = 'wangap-v426';
+const CACHE_NAME = 'wangap-v431';
 const IMAGE_CACHE = 'wangap-images-v1';
 const TILE_CACHE = 'wangap-tiles-v1';
 // V3.4 item 2 — Supabase REST responses: the offline journal. Unversioned on
@@ -355,16 +355,29 @@ function precacheScope() {
     .catch(() => 'app');
 }
 
-function fetchInto(cache, urls, init) {
-  return Promise.allSettled(
-    urls.map((url) =>
-      fetch(url, init)
-        .then((response) => {
-          if (response && response.ok) return cache.put(url, response);
-        })
-        .catch(() => undefined)
-    )
-  );
+/**
+ * Ranger ces fichiers, huit à la fois (sur un lien faible, ce qui est arrivé est gardé ; deux cents ensemble n'arrivaient pas).
+ * → combien MANQUENT à cause du lien ou d'une panne. Un refus (404 : une version encore plus neuve est sortie) ne compte pas : il est
+ * noté dans `gone` ; un fichier que l'appareil, plein, n'a pas pris, dans `full`.
+ */
+function fetchInto(cache, urls, init, { gone, full }) {
+  let i = 0;
+  let missed = 0;
+  const next = () => {
+    if (i >= urls.length) return Promise.resolve();
+    const url = urls[i++];
+    return fetch(url, init)
+      .then((response) => {
+        // Plus de place sur l'appareil : ce n'est pas le lien, et l'ancienne version doit pouvoir partir.
+        if (response && response.ok) return cache.put(url, response).catch(() => { full.add(url); });
+        if (!response || response.status >= 500 || response.status === 429 || response.status === 403) missed += 1;
+        else gone.add(url);
+        return undefined;
+      })
+      .catch(() => { missed += 1; })
+      .then(next);
+  };
+  return Promise.all(Array.from({ length: 8 }, next)).then(() => missed);
 }
 
 // ⭐ V3.59 (VERCEL-CDN, 22 nov.) — UNE MISE À JOUR NE RETÉLÉCHARGE QUE CE QUI A CHANGÉ. Vercel (offre
@@ -392,20 +405,52 @@ function reuseHashed(cache, urls) {
   }))).then((left) => left.filter(Boolean)).catch(() => urls);
 }
 
-// Install — precache app shell + build assets. Uses Promise.allSettled +
-// per-URL fetch/put so a single missing asset (deploy race, 404) doesn't
-// abort the entire precache and leave the user without an offline shell.
+// Install — la coquille et les fichiers du build.
+// ⚠️ APP-3 (27 déc. 2026) — UNE VERSION INCOMPLÈTE NE REMPLACE PLUS LA PRÉCÉDENTE. Un fichier manquant n'arrêtait rien : sur un lien
+// faible, `activate` effaçait l'ancienne version, complète, pour une nouvelle trouée — l'app ne s'ouvrait plus hors ligne. Maintenant
+// l'installation ÉCHOUE s'il manque un fichier à cause du lien : l'ancienne version reste en service, et le prochain essai du
+// navigateur (à chaque ouverture) reprend là où il en était, ce cache étant gardé. La toute première installation, elle, passe
+// toujours : il n'y a rien à perdre ; sa portée est notée « partiel » et l'application complète (`fillAppPrecache`).
 // ADR-0043 phase 6 — la part publique ou tout, selon `precacheScope()` ; la portée est notée.
+const PARTIAL = 'partiel';
+const putScope = (cache, scope) => cache.put(SCOPE_KEY, new Response(scope, { headers: { 'Content-Type': 'text/plain' } }));
+/** Une version d'avant est-elle en service sur cet appareil ? (sa coquille est rangée) */
+function hasOlderShell() {
+  return caches.keys().then((names) => Promise.all(
+    names.filter((n) => n.startsWith('wangap-v') && n !== CACHE_NAME).map((n) => caches.open(n).then((c) => c.match('/'))),
+  )).then((l) => l.some(Boolean)).catch(() => false);
+}
+/** Les fichiers attendus que ce cache n'a PAS, relus dans le cache lui-même : dans WebKit, un `put` peut réussir sans rien ranger. */
+function notHeld(urls, except) {
+  return caches.open(CACHE_NAME).then((c) => c.keys()).then((reqs) => {
+    const have = new Set(reqs.map((r) => new URL(r.url).pathname));
+    return urls.filter((u) => !have.has(u) && !except.has(u));
+  });
+}
+async function installShell(again = true) {
+  const scope = await precacheScope();
+  const cache = await caches.open(CACHE_NAME);
+  // Notée d'abord : un cache sans portée passerait pour celui d'une version d'avant le partage (`preSplitShell`).
+  if (!(await cache.match(SCOPE_KEY))) await putScope(cache, PARTIAL).catch(() => undefined);
+  const assets = scope === 'app' ? PRECACHE_ASSETS : PRECACHE_PUBLIC;
+  const seen = { gone: new Set(), full: new Set() };
+  const missing = await reuseHashed(cache, assets);
+  const [a, b] = await Promise.all([fetchInto(cache, PRECACHE_SHELL, { cache: 'reload' }, seen), fetchInto(cache, missing, undefined, seen)]);
+  const lost = await notHeld([...PRECACHE_SHELL, ...assets], new Set([...seen.gone, ...seen.full]));
+  if (a + b + lost.length > 0) {
+    if (!(await hasOlderShell())) return undefined;
+    // Rien ne manquait en route, et pourtant le cache est troué : il est abîmé. On repart d'un neuf, tout de suite, une fois.
+    if (a + b === 0) {
+      await caches.delete(CACHE_NAME);
+      if (again) return installShell(false);
+    }
+    throw new Error(`mise à jour remise : ${a + b} fichier(s) perdus en route, ${lost.length} absents du cache`);
+  }
+  // Appareil plein : la nouvelle version passe (l'ancienne rend sa place), « partiel » : l'application ira chercher le reste.
+  return seen.full.size ? undefined : putScope(cache, scope);
+}
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    precacheScope().then((scope) =>
-      caches.open(CACHE_NAME).then((cache) =>
-        reuseHashed(cache, scope === 'app' ? PRECACHE_ASSETS : PRECACHE_PUBLIC)
-          .then((missing) => Promise.all([fetchInto(cache, PRECACHE_SHELL, { cache: 'reload' }), fetchInto(cache, missing)]))
-          .then(() => cache.put(SCOPE_KEY, new Response(scope, { headers: { 'Content-Type': 'text/plain' } })))
-      )
-    )
-  );
+  event.waitUntil(installShell());
   self.skipWaiting();
 });
 
@@ -419,12 +464,13 @@ function fillAppPrecache() {
   // revient à chaque démarrage, il ne doit pas occuper le service worker pendant que la page charge.
   filling = caches.open(CACHE_NAME).then((cache) => cache.match(SCOPE_KEY).then((r) => (r ? r.text() : null)).then((scope) => {
     if (scope === 'app') return undefined;
+    const list = [...PRECACHE_SHELL, ...PRECACHE_ASSETS]; // la coquille aussi : une installation partielle a pu ne pas la ranger
     let i = 0;
     let missed = 0; // un fichier pas rangé (réseau coupé en route, 404) : la portée reste « public »,
     // et le prochain message de l'application reprend là où il manque — jamais « tout » à moitié.
     const next = () => {
-      if (i >= PRECACHE_ASSETS.length) return Promise.resolve();
-      const url = PRECACHE_ASSETS[i++];
+      if (i >= list.length) return Promise.resolve();
+      const url = list[i++];
       return cache.match(url)
         .then((hit) => (hit ? undefined : fetch(url).then((r) => { if (r && r.ok) return cache.put(url, r); missed += 1; return undefined; })))
         .catch(() => { missed += 1; })
@@ -527,7 +573,7 @@ const OFFLINE_HTML = [
   'var q=null;try{q=new URLSearchParams(location.search)}catch(e){}',
   'var ok=function(v){return v==="v1"||v==="synthese"};',
   'var qd=q&&q.get("design"),pv=g(sessionStorage,"wangap-public-design-preview"),cd=g(localStorage,"wangap-public-design");',
-  'var d=ok(qd)?qd:(qd!=="auto"&&ok(pv))?pv:ok(cd)?cd:"v1";',
+  'var d=ok(qd)?qd:(qd!=="auto"&&ok(pv))?pv:ok(cd)?cd:"synthese";',
   'var k="wangap:swReloadCount",n=parseInt(g(sessionStorage,k)||"0",10);',
   'if(d!=="synthese"){var t=document.getElementById("msg");if(!on){t.textContent="Hors-ligne — reconnectez-vous";return;}if(n>=3){t.textContent="Service indisponible — réessayez dans quelques minutes";sessionStorage.removeItem(k);return;}sessionStorage.setItem(k,String(n+1));t.textContent="Service momentanément indisponible — nouvelle tentative…";setTimeout(function(){location.reload();},2000);return;}',
   'var ql=q&&q.get("lang"),L=(ql==="en"||ql==="fr")?ql:(g(localStorage,"lang")==="en"?"en":"fr");',
@@ -569,6 +615,10 @@ self.addEventListener('fetch', (event) => {
   // plus bas a servi chez Catherine et Bertrand un vieux `wg.js` (d'avant d10) : pas d'onglet
   // « Mon avis », le bouton doré ne faisait rien (contourné ce jour-là par `?v=`). Rien de la revue
   // n'a sa place dans le cache de l'application.
+  // WEB-4 (26 déc. 2026) — l'API du site : TOUJOURS le réseau, jamais une copie. La règle « même origine » plus bas gardait
+  // chaque réponse : le bilan de santé ou un export se relisait périmé, et une réponse nominative restait dans le cache.
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
+
   if (url.origin === self.location.origin && url.pathname.startsWith('/revue-design/')) {
     return;
   }
@@ -676,40 +726,55 @@ self.addEventListener('fetch', (event) => {
     safeRespond(event, () =>
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
-        return fetch(event.request)
+        // MAP-FAST (27 déc.) — 30 s au plus : une tuile qui ne vient pas gardait sa place dans la file de la carte (16 à la fois).
+        const stop = new AbortController();
+        const timer = setTimeout(() => stop.abort(), 30000);
+        return fetch(event.request, { signal: stop.signal })
           .then((response) => {
             if (response && (response.ok || response.type === 'opaque')) {
               safePutWithCap(TILE_CACHE, event.request, response.clone(), TILE_CACHE_MAX);
             }
             return response;
           })
-          .catch(() => new Response('', { status: 404 }));
+          .catch(() => new Response('', { status: 404 }))
+          .finally(() => clearTimeout(timer));
       }),
     new Response('', { status: 404 }));
     return;
   }
 
-  // Images (Supabase storage, Unsplash) — cache-first into IMAGE_CACHE
-  // with a FIFO entry cap (audit §7 — was unbounded; over a 3-year voyage
-  // this is the main vector for iOS-evicting the whole origin under
-  // storage pressure).
+  // Images (Supabase storage, Unsplash) — cache-first into IMAGE_CACHE with a FIFO entry cap (audit §7 — it was
+  // unbounded; over a 3-year voyage this is the main vector for iOS-evicting the whole origin under storage pressure).
+  //
+  // MEDIA-FAST (MED-7, 27 déc. 2026) — lues en CORS, et gardées SEULEMENT si elles sont bonnes. Une balise <img> demande sans CORS :
+  // la réponse arrive « opaque », sans son statut ; une erreur (400, 500, projet suspendu) était donc gardée comme une photo, pour
+  // toujours. Le stockage et Unsplash autorisent la lecture (`access-control-allow-origin: *`). `accept` est reposé à la main : une
+  // requête refaite d'après l'adresse le perd, et le rendu reviendrait en JPEG, 2 fois plus lourd. `x-wangap-net` dit à la page que
+  // c'est le RÉSEAU qui a manqué, pas le serveur qui a refusé (src/lib/imageHeal.js) : elle réessaie au lieu de demander l'original.
+  // Les copies gardées avant (opaques) restent servies ; la page jette celle qui ne s'affiche pas. Les listes d'objets
+  // (/storage/v1/object/list, une API signée) ne passent pas ici : ce sont des POST.
   if (
     (url.hostname.includes('supabase.co') && url.pathname.includes('/storage/')) ||
     url.hostname === 'images.unsplash.com'
   ) {
+    const noNet = () => new Response('', { status: 504, headers: { 'x-wangap-net': 'none' } });
+    const open = url.hostname === 'images.unsplash.com' || url.pathname.includes('/public/');
     safeRespond(event, () =>
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
-        return fetch(event.request)
+        const ask = open && event.request.mode === 'no-cors'
+          ? fetch(url.href, { mode: 'cors', credentials: 'omit', headers: { accept: 'image/webp,image/*,*/*;q=0.8' } })
+          : fetch(event.request);
+        return ask
           .then((response) => {
-            if (response && (response.ok || response.type === 'opaque')) {
+            if (response && response.status === 200 && response.type !== 'opaque') {
               safePutWithCap(IMAGE_CACHE, event.request, response.clone(), IMAGE_CACHE_MAX);
             }
             return response;
           })
-          .catch(() => new Response('', { status: 404 }));
+          .catch(noNet);
       }),
-    new Response('', { status: 404 }));
+    noNet());
     return;
   }
 
@@ -772,16 +837,10 @@ self.addEventListener('fetch', (event) => {
     );
     safeRespond(event, () =>
       caches.match('/').then((cached) => {
-        // Background revalidation: fire-and-forget. Errors silenced so a
-        // Vercel cold-start 5xx never bubbles up to the user's request flow.
-        fetch(event.request)
-          .then((response) => {
-            if (response && response.ok && response.type === 'basic' && isShell) {
-              safePut('/', response.clone());
-            }
-          })
-          .catch(() => undefined);
-
+        // ⚠️ APP-3 (27 déc. 2026) — la coquille gardée n'est PLUS relue derrière. Elle va avec les fichiers de SA version : relue après
+        // une mise en ligne, elle devenait celle de la version suivante, dont les fichiers n'étaient pas encore là — ouvrir l'app une
+        // fois sur un lien faible, puis hors ligne : page vide. La nouvelle coquille arrive avec l'installation du nouveau service
+        // worker, complète (chaque mise en ligne change ce fichier-ci : sa liste de fichiers).
         if (cached && isAppRoute) return cached;
 
         // Cache miss (first visit / cleared cache) — or non-root navigation
@@ -830,6 +889,9 @@ self.addEventListener('fetch', (event) => {
   if (url.origin === self.location.origin) {
     safeRespond(event, () =>
       caches.match(event.request).then((cached) => {
+        // APP-3 (27 déc. 2026) — un fichier à empreinte ne change jamais : la copie suffit, sans rien redemander. Relu derrière, il
+        // répondait 404 après une mise en ligne, et la coquille était effacée alors que tout marchait : plus rien hors ligne.
+        if (cached && HASHED_ASSET.test(url.pathname)) return cached;
         const fetchPromise = fetch(event.request)
           .then((response) => {
             const isAsset = url.pathname.startsWith('/assets/');

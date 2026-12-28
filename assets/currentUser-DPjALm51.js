@@ -1,0 +1,1 @@
+import{a as e}from"./authBoot-Dcg8oifS.js";import{n as t,t as n}from"./supabase-MCDtdwBp.js";async function r(){return n&&(e(localStorage,t.auth?.storageKey)?.user||(await t.auth.getSession()).data?.session?.user)||null}export{r as t};

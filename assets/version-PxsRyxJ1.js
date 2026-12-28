@@ -1,1 +1,0 @@
-var e=`3.91.1`,t={fr:`V3.90 · Les voiles en ciseaux, notées, apprises, conseillées`,en:`V3.90 · Wing-on-wing sails: logged, learned, advised`};export{t as n,e as t};

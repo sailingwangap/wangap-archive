@@ -1,0 +1,1 @@
+import{n as e,t}from"./NewsletterDraftsPage-B5GI-n60.js";export{t as NewsletterDraftsBody,e as default};
